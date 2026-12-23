@@ -1,0 +1,102 @@
+<% current = RedmineAiSearch.settings %>
+<% selected = Array(current["project_ids"]).map(&:to_s) %>
+<% models = RedmineAiSearch::ChatClient.new(current, nil).models %>
+<% saved_key = current["api_password"].to_s.strip.present? %>
+<p>
+  <label>APIキー</label>
+  <%= password_field_tag "settings[api_password]", "", size: 60, autocomplete: "new-password" %>
+  <% if saved_key %>
+    <em class="info">APIキーは保存済みです。変えるときだけ入力してください。</em>
+    <label class="block">
+      <%= check_box_tag "settings[clear_api_password]", "1", false, id: nil %>
+      保存済みのAPIキーを削除する
+    </label>
+  <% end %>
+</p>
+<% { "word_model" => ["検索語を選ぶモデル", "速いモデルが向いています。"],
+     "answer_model" => ["回答するモデル", nil] }.each do |name, (label, note)| %>
+  <p>
+    <label><%= label %></label>
+    <% if models.empty? %>
+      <%= text_field_tag "settings[#{name}]", current[name], size: 60 %>
+      <em class="info">モデルの一覧を取得できませんでした。APIキーを保存すると一覧から選べます。</em>
+    <% else %>
+      <%= select_tag "settings[#{name}]", options_for_select(models | [current[name]], current[name]) %>
+      <% unless models.include?(current[name]) %>
+        <strong><%= current[name] %> は一覧にありません。提供が終わった可能性があります。</strong>
+      <% end %>
+    <% end %>
+    <% if note %><em class="info"><%= note %></em><% end %>
+  </p>
+<% end %>
+<p>
+  <label>回答を待つ秒数</label>
+  <%= number_field_tag "settings[answer_timeout]", current["answer_timeout"], min: 5, max: 60 %>
+  <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、検索結果だけを表示します。</em>
+</p>
+<p>
+  <label>AIに渡す本文の上限（文字）</label>
+  <%= number_field_tag "settings[text_budget]", current["text_budget"], min: 2000, max: 100_000, step: 1000 %>
+  <em class="info">減らすと速く安くなりますが、答えを見落としやすくなります。</em>
+</p>
+<p>
+  <label>APIのURL</label>
+  <%= text_field_tag "settings[base_url]", current["base_url"], size: 60 %>
+</p>
+<p>
+  <label>1日に増える回数</label>
+  <%= number_field_tag "settings[daily_calls]", current["daily_calls"], min: 0 %>
+  <em class="info">0にすると1日ごとの制限をしません。1つの質問でAIを2〜3回呼びます。余りは月内で繰り越します。</em>
+</p>
+<p>
+  <label>月の上限（回数）</label>
+  <%= number_field_tag "settings[monthly_calls]", current["monthly_calls"], min: 0 %>
+  <em class="info">0にすると月の上限をなくします。さくらの無料枠は月3000回です。</em>
+</p>
+<p>
+  <label>質問が処理される場所</label>
+  <%= select_tag "settings[notice_place]", options_for_select(
+        RedmineAiSearch::NOTICE_PLACES.map { |key, (label, text)| [label, key, { "data-text" => text }] }, current["notice_place"]),
+        id: "ai-search-place" %>
+  <em class="info">AI検索の画面に出す説明です。APIのURLを変えたら、合うものに変えてください。</em>
+</p>
+<p>
+  <label>質問のデータの扱い</label>
+  <%# 灰色の欄は送信されないので、保存済みの値を代わりに送って残す %>
+  <%= hidden_field_tag "settings[notice_data]", current["notice_data"], id: nil %>
+  <%= select_tag "settings[notice_data]", options_for_select(
+        RedmineAiSearch::NOTICE_DATA.map { |key, (label, text)| [label, key, { "data-text" => text }] }, current["notice_data"]),
+        id: "ai-search-data" %>
+  <em class="info">画面に出る文：<span id="ai-search-preview"></span></em>
+  <strong id="ai-search-warning"></strong>
+</p>
+<%= javascript_tag do %>
+(function () {
+  var place = document.getElementById("ai-search-place");
+  var data = document.getElementById("ai-search-data");
+  function text(select) { return select.options[select.selectedIndex].dataset.text; }
+  function update() {
+    data.disabled = <%= raw RedmineAiSearch::NO_DATA_NOTICE.to_json %>.indexOf(place.value) >= 0;
+    document.getElementById("ai-search-preview").textContent =
+      "質問は管理者が確認できます。" + text(place) + (data.disabled ? "" : text(data));
+    var warning = "";
+    if (place.value === "internal") warning = "APIのURLが社内のサーバになっているか確かめてください。";
+    else if (!data.disabled && data.value === "trained") warning = "Wikiの本文も送られます。規程などの検索には使わないことをおすすめします。";
+    document.getElementById("ai-search-warning").textContent = warning;
+  }
+  place.addEventListener("change", update);
+  data.addEventListener("change", update);
+  update();
+})();
+<% end %>
+<p>
+  <label>検索するプロジェクト</label>
+  <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
+  <% Project.active.has_module(:wiki).sorted.each do |project| %>
+    <label class="block">
+      <%= check_box_tag "settings[project_ids][]", project.id, selected.include?(project.id.to_s), id: nil %>
+      <%= project.name %>
+    </label>
+  <% end %>
+  <em class="info">選んだプロジェクトのWikiを見られる人にだけ、上のメニューに「AI検索」が出ます。</em>
+</p>

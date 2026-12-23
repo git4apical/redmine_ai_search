@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+module RedmineAiSearch
+  # AI検索の画面に出す説明。処理される場所とデータの扱いを設定で選び、文をつなげる。
+  # 値は [設定画面での名前, 画面に出す文]
+  NOTICE_PLACES = {
+    "none" => ["表示しない", ""],
+    "internal" => ["社内", "質問は社内のAIで処理され、外部には送られません。"],
+    "domestic" => ["国内", "質問は国内のAIサービスで処理されます。"],
+    "overseas" => ["海外", "質問は海外のAIサービスで処理されます。"],
+    "unknown" => ["不明", "質問は社外のAIサービスで処理されます。"]
+  }.freeze
+  NOTICE_DATA = {
+    "not_stored" => ["保存されない・学習されない", "AIの提供元で保存されたり、学習に使われたりすることはありません。"],
+    "stored" => ["保存される・学習されない", "AIの提供元に一定期間保存されますが、学習には使われません。個人名は書かないでください。"],
+    "trained" => ["学習されることがある・不明", "AIの学習に使われる可能性があります。個人名や社外秘の内容は書かないでください。"]
+  }.freeze
+  NO_DATA_NOTICE = %w[none internal].freeze # データの扱いを出さない場所
+
+  # 知らない値のときは、厳しい方の文にする。
+  def self.notice(settings)
+    place = settings["notice_place"]
+    text = NOTICE_PLACES.fetch(place, NOTICE_PLACES["unknown"]).last
+    return text if NO_DATA_NOTICE.include?(place)
+
+    text + NOTICE_DATA.fetch(settings["notice_data"], NOTICE_DATA["trained"]).last
+  end
+
+  # AI が使えないとき(制限、エラー、回数切れ)。message は画面に出す文。
+  class Unavailable < StandardError; end
+
+  # 混雑による制限。wait 秒待てば使える見込みがある。
+  class RateLimited < Unavailable
+    attr_reader :wait
+
+    def initialize(message, wait)
+      super(message)
+      @wait = wait
+    end
+  end
+
+  # 回答の形が崩れている。
+  class Malformed < Unavailable; end
+
+  # 送り直しても使えない（モデルの終了、キーの誤りなど）。
+  class Unusable < Unavailable; end
+
+  # 回数切れ。
+  class Exhausted < Unusable; end
+
+  # 保存後に増えた項目には初期値を使う。
+  def self.settings
+    Redmine::Plugin.find(:redmine_ai_search).settings[:default].merge(Setting.plugin_redmine_ai_search.to_h)
+  end
+
+  # 入力欄は空で出す。空のまま保存したときは、今のキーを残す。
+  def self.keep_api_password(value)
+    incoming = (value.respond_to?(:to_h) ? value.to_h : {}).stringify_keys
+    clear = incoming.delete("clear_api_password").to_s == "1"
+    submitted = incoming["api_password"].to_s.strip
+    incoming["api_password"] = if submitted.present?
+                                 submitted
+                               elsif clear
+                                 ""
+                               else
+                                 settings["api_password"].to_s
+                               end
+    incoming
+  end
+
+  # プラグイン設定の保存は Redmine 本体が行うので、書き込みの直前でキーを残す。
+  def self.install_settings_guard!
+    singleton = Setting.singleton_class
+    return if singleton < SettingsGuard
+
+    singleton.prepend(SettingsGuard)
+  end
+
+  module SettingsGuard
+    def plugin_redmine_ai_search=(value)
+      super(RedmineAiSearch.keep_api_password(value))
+    end
+  end
+
+  # 設定で選んだプロジェクトのうち、ログイン中の人が Wiki を見られるもの。
+  def self.projects
+    return [] unless User.current.logged?
+
+    ids = Array(settings["project_ids"]).reject(&:blank?)
+    return [] if ids.empty?
+
+    Project.active.where(id: ids).select { |project| User.current.allowed_to?(:view_wiki_pages, project) }
+  end
+
+  # 全角半角、大文字小文字、空白、Markdown の記号の違いを無視して比べるための形。
+  def self.normalize(text)
+    text.to_s.unicode_normalize(:nfkc).downcase.gsub(/[\s*_`|>#\\]+/, "")
+  end
+end

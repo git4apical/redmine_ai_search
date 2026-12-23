@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+module RedmineAiSearch
+  # AI を呼んだ回数。1日分ずつ枠が増え、余りは月内で繰り越す。月が替わると 0 に戻る。
+  # daily と monthly は、0 ならその制限をしない（回数は記録する）。
+  class Usage
+    # 空欄を無制限と取り違えないための値。さくらの AI Engine の無料枠に合わせている。
+    DEFAULT_DAILY = 100
+    DEFAULT_MONTHLY = 3000
+
+    def initialize(daily, monthly, path: Rails.root.join("files", "redmine_ai_search_usage.json"), now: Time.now.getlocal("+09:00"))
+      @now = now
+      @path = path
+      @so_far = unlimited_if_zero((daily.presence || DEFAULT_DAILY).to_i * now.day)
+      @monthly = unlimited_if_zero((monthly.presence || DEFAULT_MONTHLY).to_i)
+    end
+
+    def remaining
+      update { |used| used }
+    end
+
+    def take!
+      update do |used|
+        raise Exhausted, "今月のAIの利用回数の上限に達しました。来月また使えます。" if used >= @monthly
+        raise Exhausted, "AIの利用回数の上限に達しました。明日また使えます。" if used >= @so_far
+
+        used + 1
+      end
+    end
+
+    private
+
+    def unlimited_if_zero(number)
+      number.zero? ? Float::INFINITY : number
+    end
+
+    # 同時に呼ばれても数え漏れないよう、ファイルをロックして読み書きする。残り回数を返す。
+    def update
+      month = @now.strftime("%Y-%m")
+      File.open(@path, File::RDWR | File::CREAT, 0o600) do |file|
+        file.flock(File::LOCK_EX)
+        data = begin
+          JSON.parse(file.read)
+        rescue JSON::ParserError
+          {}
+        end
+        used = yield(data["month"] == month ? data["used"].to_i : 0)
+        file.rewind
+        file.write(JSON.generate("month" => month, "used" => used))
+        file.flush
+        file.truncate(file.pos)
+        [@so_far, @monthly].min - used
+      end
+    end
+  end
+end

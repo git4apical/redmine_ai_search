@@ -1,0 +1,88 @@
+<% html_title "AI検索" %>
+<h2>AI検索</h2>
+<p>質問を入力すると、Wiki（<%= @projects.map(&:name).join("、") %>）を調べて答えます。</p>
+
+<form id="ai-search-form">
+  <input type="text" id="ai-search-question" maxlength="<%= AiSearchController::MAX_QUESTION %>" autocomplete="off" autofocus
+         aria-label="質問" placeholder="例：修理を頼むときの手順は？">
+  <input type="submit" id="ai-search-submit" value="調べる">
+</form>
+<p class="ai-search-note">質問は管理者が確認できます。<%= RedmineAiSearch.notice(RedmineAiSearch.settings) %></p>
+
+<div id="ai-search-result" aria-live="polite"></div>
+
+<style>
+  #ai-search-form { display: flex; gap: 8px; max-width: 760px; }
+  #ai-search-question { flex: 1; min-width: 0; font-size: 16px; padding: 6px 8px; height: auto; }
+  .ai-search-note { color: #666; font-size: 0.9em; }
+  #ai-search-result { max-width: 760px; line-height: 1.7; }
+  #ai-search-result .answer { font-size: 1.15em; white-space: pre-wrap; }
+  #ai-search-result blockquote { margin: 8px 0; white-space: pre-wrap; }
+</style>
+
+<%= javascript_tag do %>
+(function () {
+  var form = document.getElementById("ai-search-form");
+  var input = document.getElementById("ai-search-question");
+  var button = document.getElementById("ai-search-submit");
+  var box = document.getElementById("ai-search-result");
+
+  // 文字は必ず textContent で入れる（AIの回答をHTMLとして解釈させない）
+  function add(parent, tag, text, className) {
+    var element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (className) element.className = className;
+    parent.appendChild(element);
+    return element;
+  }
+  function addLink(parent, page) {
+    var link = add(parent, "a", page.title);
+    link.href = page.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
+  function show(data) {
+    box.textContent = "";
+    if (data.answer) add(box, "p", data.answer, "answer");
+    if (data.message) add(box, "p", data.message, data.answer ? "warning" : "");
+    if (data.quotes && data.quotes.length) {
+      add(box, "h3", "根拠（原文）");
+      data.quotes.forEach(function (quote) {
+        add(box, "blockquote", quote.text);
+        addLink(add(box, "p", "出典："), quote);
+      });
+    }
+    if (data.pages && data.pages.length) {
+      add(box, "h3", data.unanswered ? "近い言葉が見つかったページ（答えはない可能性があります）" : "見つかったページ");
+      var list = add(box, "ul");
+      data.pages.forEach(function (page) { addLink(add(list, "li"), page); });
+    }
+    if (data.answer) add(box, "p", "AIの回答は間違うことがあります。大事なことは元のページで確かめてください。", "ai-search-note");
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var question = input.value.trim();
+    if (!question || button.disabled) return;
+    button.disabled = true;
+    box.textContent = "";
+    var status = add(box, "p", "調べています…");
+    var timer = setTimeout(function () {
+      status.textContent = "時間がかかっています。もう少しお待ちください（1分ほどかかることがあります）…";
+    }, 8000);
+    fetch("<%= j ai_search_ask_path %>", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content
+      },
+      body: JSON.stringify({ question: question })
+    }).then(function (response) {
+      return response.json();
+    }).then(show).catch(function () {
+      show({ message: "うまく調べられませんでした。ページを再読み込みして、もう一度お試しください。" });
+    }).finally(function () { clearTimeout(timer); button.disabled = false; });
+  });
+})();
+<% end %>

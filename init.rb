@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+# Wiki を検索し、見つかった本文だけを根拠に AI が答える。DB の表は追加しない。
+# 外すときは、このフォルダを plugins から移して Redmine を再起動する。
+Redmine::Plugin.register :redmine_ai_search do
+  name "Redmine AI検索"
+  author "Shinsuke Kawano"
+  author_url "https://github.com/git4apical"
+  description "Wikiを検索し、見つかった本文だけを根拠にAIが答える。"
+  version "0.2.1"
+  requires_redmine version_or_higher: "6.0.0"
+
+  # APIキーの項目名に password を含めるのは、Redmine が操作ログで自動的に伏せる名前だから。
+  settings partial: "settings/redmine_ai_search", default: {
+    "base_url" => "https://api.ai.sakura.ad.jp/v1",
+    "word_model" => "gpt-oss-120b",
+    "answer_model" => "preview/DeepSeek-V4.1-Flash-1017",
+    "answer_timeout" => "30",
+    "text_budget" => "20000",
+    "api_password" => "",
+    "project_ids" => [],
+    "daily_calls" => "100",
+    "monthly_calls" => "3000",
+    "notice_place" => "domestic",
+    "notice_data" => "not_stored"
+  }
+
+  menu :top_menu, :ai_search, { controller: "ai_search", action: "index" },
+       caption: "AI検索", if: proc { RedmineAiSearch.projects.any? }
+end
+
+# 設定の保存口は、プラグイン登録のあとで用意される。
+require_relative "lib/redmine_ai_search"
+RedmineAiSearch.install_settings_guard!
