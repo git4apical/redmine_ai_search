@@ -9,7 +9,7 @@ Japanese documentation comes first, followed by the English documentation.
 
 プロジェクト内を検索し、見つかった本文だけを根拠に AI が答える Redmine プラグインです。
 
-質問すると、まず検索語を選び、Redmine の検索と同じ対象から集めます。対象はチケット、Wiki、文書、ニュース、フォーラム、コミットです。複数プロジェクトを探すときは、プロジェクト名と説明も含みます。添付ファイルの中身は見ません。回答は、見つかった本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかった項目の一覧だけを出します。
+質問すると、まず検索語を選び、Redmine の検索と同じ対象から集めます。対象はチケット、Wiki、文書、ニュース、フォーラム、コミットです。複数プロジェクトを探すときは、プロジェクト名と説明も含みます。質問の単語が本文で離れて書かれていても、同じ項目にあれば探します。添付ファイルの中身は見ません。回答は、見つかった本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかった項目の一覧だけを出します。
 
 API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.sakura.ad.jp/) です。呼び方は Chat Completions を先に試し、受け口がなければ Responses を使います。
 
@@ -57,7 +57,7 @@ APIキーは Redmine の設定として保存します。ソースには含め�
 
 This Redmine plugin searches a project and asks an AI to answer using only the text it found.
 
-When a user asks a question, the plugin first chooses search terms, then collects the same kinds of records as Redmine search: issues, wiki pages, documents, news, forums, and commits. When the search covers more than one project, project names and descriptions are included too. Attachment contents are not searched. The answer uses only what is written in the found text. Quoted evidence is shown as the original wording, and quotes that are not in the source text are discarded. If the AI cannot be used, the plugin shows only the list of found items.
+When a user asks a question, the plugin first chooses search terms, then collects the same kinds of records as Redmine search: issues, wiki pages, documents, news, forums, and commits. When the search covers more than one project, project names and descriptions are included too. Words from the question can still match when the source text writes them apart. Attachment contents are not searched. The answer uses only what is written in the found text. Quoted evidence is shown as the original wording, and quotes that are not in the source text are discarded. If the AI cannot be used, the plugin shows only the list of found items.
 
 The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https://ai.sakura.ad.jp/). The plugin tries Chat Completions first, and uses the Responses API if that endpoint is not available.
 

@@ -7,7 +7,9 @@ module RedmineAiSearch
     MAX_RECORDS = 6
     RESERVED = 3 # 質問文の単語だけで選ぶ枠。AI の単語が的外れでも押し出されない
     MAX_HITS = 200
+    MAX_PAIRS = 15
     CHUNK_SIZE = 2000
+    PART = /\A(?:[\p{Han}々ヶ]{2,}|[\p{Hiragana}ー]{2,}|[\p{Katakana}ー]{2,}|[A-Za-z0-9]{2,})\z/
 
     Chunk = Struct.new(:record_index, :position, :text)
 
@@ -39,10 +41,13 @@ module RedmineAiSearch
     private
 
     # 多くの項目に出る単語は軽く、少ない項目にだけ出る単語は重く数える。
+    # 質問の単語は、離れて書かれていても同じ項目にあれば組み合わせて探す。
     def rank(words)
       types = RedmineAiSearch.search_types(@projects)
       return [] if types.empty?
 
+      pairs = pair_words(@emphasized)
+      words = (words + pairs).uniq
       total = corpus_size
       scores = Hash.new(0.0)
       own_scores = Hash.new(0.0)
@@ -57,12 +62,13 @@ module RedmineAiSearch
         next if hits.empty?
 
         key = RedmineAiSearch.normalize(word)
-        @weights[key] = Math.log(1 + (total.to_f / hits.size)) * (@emphasized.include?(word) ? 3 : 1)
+        own = @emphasized.include?(word) || pairs.include?(word)
+        @weights[word] = Math.log(1 + (total.to_f / hits.size)) * (own ? 3 : 1)
         hits.each do |record|
           in_title = RedmineAiSearch.normalize(title_of(record)).include?(key)
-          value = @weights[key] * (in_title ? 3 : 1)
+          value = @weights[word] * (in_title ? 3 : 1)
           scores[record] += value
-          own_scores[record] += value if @emphasized.include?(word)
+          own_scores[record] += value if own
         end
       end
       best = sort(scores)
@@ -124,9 +130,22 @@ module RedmineAiSearch
           .flat_map { |part| part.scan(/.{1,#{CHUNK_SIZE}}/m) }
     end
 
+    # 質問文の単語を2つずつ組む。題名が短くても、本文に両方ある項目を拾う。
+    def pair_words(words)
+      parts = words.map(&:to_s).uniq.select { |word| word.match?(PART) }
+      parts.combination(2).first(MAX_PAIRS).map { |left, right| "#{left} #{right}" }
+    end
+
     def score(text)
       normalized = RedmineAiSearch.normalize(text)
-      @weights.sum { |word, weight| normalized.include?(word) ? weight : 0 }
+      @weights.sum { |word, weight| matches?(normalized, word) ? weight : 0 }
+    end
+
+    def matches?(normalized, word)
+      parts = word.to_s.split
+      return normalized.include?(RedmineAiSearch.normalize(word)) if parts.size < 2
+
+      parts.all? { |part| normalized.include?(RedmineAiSearch.normalize(part)) }
     end
   end
 end

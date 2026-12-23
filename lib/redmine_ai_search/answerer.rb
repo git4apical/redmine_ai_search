@@ -82,7 +82,7 @@ module RedmineAiSearch
     # 質問文にそのまま出てくる単語。漢字、かな、英数字の続きを抜き出す。
     # 空白のない短い質問は、その文字列自体も検索語にする。
     def simple_words
-      words = @question.scan(/[\p{Han}々]{2,}|[\p{Hiragana}ー]{2,}|[\p{Katakana}ー]{2,}|[A-Za-z0-9]{2,}/)
+      words = @question.scan(/[\p{Han}々ヶ]{2,}|[\p{Hiragana}ー]{2,}|[\p{Katakana}ー]{2,}|[A-Za-z0-9]{2,}/)
       raw = @question.strip
       words.unshift(raw) if raw.size.between?(2, 20) && raw !~ /\s/
       words.uniq.first(MAX_WORDS)
