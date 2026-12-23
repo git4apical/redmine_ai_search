@@ -31,15 +31,15 @@
 <% end %>
 <p>
   <label>検索語を選ぶプロンプト</label>
-  <%= text_area_tag "settings[word_prompt]", current["word_prompt"], cols: 80, rows: 8, id: "ai-search-word-prompt" %>
+  <%= text_area_tag "settings[word_prompt]", RedmineAiSearch.prompt(current, "word_prompt", RedmineAiSearch::DEFAULT_WORD_PROMPT), cols: 80, rows: 9, id: "ai-search-word-prompt" %>
   <button type="button" class="ai-search-reset-prompt" data-target="ai-search-word-prompt">初期設定に戻す</button>
   <em class="info">初期の文は英語です。空にして保存しても、初期の文に戻します。</em>
 </p>
 <p>
   <label>回答するプロンプト</label>
-  <%= text_area_tag "settings[answer_prompt]", current["answer_prompt"], cols: 80, rows: 10, id: "ai-search-answer-prompt" %>
+  <%= text_area_tag "settings[answer_prompt]", RedmineAiSearch.prompt(current, "answer_prompt", RedmineAiSearch::DEFAULT_ANSWER_PROMPT), cols: 80, rows: 11, id: "ai-search-answer-prompt" %>
   <button type="button" class="ai-search-reset-prompt" data-target="ai-search-answer-prompt">初期設定に戻す</button>
-  <em class="info">初期の文は英語で、質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。</em>
+  <em class="info">初期の文は英語で、資料が別の言語でも質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。</em>
 </p>
 <p>
   <label>回答を待つ秒数</label>
