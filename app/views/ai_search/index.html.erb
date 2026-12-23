@@ -18,13 +18,22 @@
       <% end %>
     </p>
   </div>
-  <p><input type="submit" id="ai-search-submit" value="調べる"></p>
+  <p>
+    <input type="submit" id="ai-search-submit" value="調べる">
+    <% if @usage %>
+      <span id="ai-search-remaining" class="ai-search-remaining">残 <span id="ai-search-remaining-count" class="<%= "ai-search-remaining-low" if @usage[:remaining] <= 30 %>"><%= @usage[:remaining] %></span><span id="ai-search-remaining-limit">/<%= @usage[:limit] %> 回</span></span>
+      <span class="ai-search-remaining-help" title="<%= @usage[:hint] %>" aria-label="<%= @usage[:hint] %>">ⓘ</span>
+    <% end %>
+  </p>
 </form>
 
 <div id="ai-search-result" aria-live="polite"></div>
 
 <style>
   .ai-search-note { color: #666; font-size: 0.9em; }
+  .ai-search-remaining { color: #888; font-size: 0.85em; margin-left: 8px; }
+  .ai-search-remaining-low { color: #c00; }
+  .ai-search-remaining-help { color: #888; font-size: 0.85em; margin-left: 4px; cursor: help; }
   #ai-search-result { max-width: 760px; line-height: 1.7; }
   #ai-search-result .answer { font-size: 1.15em; white-space: pre-wrap; }
   #ai-search-result blockquote { margin: 8px 0; white-space: pre-wrap; }
@@ -36,6 +45,9 @@
   var input = document.getElementById("ai-search-question");
   var scope = document.getElementById("ai-search-scope");
   var button = document.getElementById("ai-search-submit");
+  var remaining = document.getElementById("ai-search-remaining");
+  var remainingCount = document.getElementById("ai-search-remaining-count");
+  var remainingLimit = document.getElementById("ai-search-remaining-limit");
   var box = document.getElementById("ai-search-result");
   var defaultScope = <%= raw @scope.to_json %>;
 
@@ -69,11 +81,11 @@
       });
     }
     if (data.pages && data.pages.length) {
-      add(box, "h3", data.unanswered ? "近い言葉が見つかったページ（答えはない可能性があります）" : "見つかったページ");
+      add(box, "h3", data.unanswered ? "近い言葉が見つかった項目（答えはない可能性があります）" : "見つかった項目");
       var list = add(box, "ul");
       data.pages.forEach(function (page) { addLink(add(list, "li"), page); });
     }
-    if (data.answer) add(box, "p", "AIの回答は間違うことがあります。大事なことは元のページで確かめてください。", "ai-search-note");
+    if (data.answer) add(box, "p", "AIの回答は間違うことがあります。大事なことは元のチケットやページで確かめてください。", "ai-search-note");
   }
 
   form.addEventListener("submit", function (event) {
@@ -96,7 +108,14 @@
       body: JSON.stringify({ question: question, scope: currentScope() })
     }).then(function (response) {
       return response.json();
-    }).then(show).catch(function () {
+    }).then(function (data) {
+      if (remainingCount && remainingLimit && typeof data.remaining === "number" && typeof data.limit === "number") {
+        remainingCount.textContent = data.remaining;
+        remainingCount.classList.toggle("ai-search-remaining-low", data.remaining <= 30);
+        remainingLimit.textContent = "/" + data.limit + " 回";
+      }
+      show(data);
+    }).catch(function () {
       show({ message: "うまく調べられませんでした。ページを再読み込みして、もう一度お試しください。" });
     }).finally(function () { clearTimeout(timer); button.disabled = false; });
   });

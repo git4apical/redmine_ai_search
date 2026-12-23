@@ -41,7 +41,9 @@
 </p>
 <p>
   <label>APIのURL</label>
-  <%= text_field_tag "settings[base_url]", current["base_url"], size: 60 %>
+  <%= text_field_tag "settings[base_url]", current["base_url"], size: 60, id: "ai-search-base-url" %>
+  <button type="button" id="ai-search-test">テスト</button>
+  <em class="info" id="ai-search-test-result">画面のURLで、短い返事が返るか確かめます。キー欄が空なら保存済みのキーを使います。1回分の回数を使います。</em>
 </p>
 <p>
   <label>1日に増える回数</label>
@@ -81,22 +83,50 @@
       text(place) + (data.disabled ? "" : text(data));
     var warning = "";
     if (place.value === "internal") warning = "APIのURLが社内のサーバになっているか確かめてください。";
-    else if (!data.disabled && data.value === "trained") warning = "Wikiの本文も送られます。規程などの検索には使わないことをおすすめします。";
+    else if (!data.disabled && data.value === "trained") warning = "チケットやWikiの本文も送られます。規程などの検索には使わないことをおすすめします。";
     document.getElementById("ai-search-warning").textContent = warning;
   }
   place.addEventListener("change", update);
   data.addEventListener("change", update);
   update();
+
+  var test = document.getElementById("ai-search-test");
+  var result = document.getElementById("ai-search-test-result");
+  test.addEventListener("click", function () {
+    test.disabled = true;
+    result.textContent = "確かめています…";
+    var key = document.querySelector("input[name='settings[api_password]']");
+    var model = document.querySelector("[name='settings[answer_model]']");
+    fetch("<%= j ai_search_test_path %>", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content
+      },
+      body: JSON.stringify({
+        base_url: document.getElementById("ai-search-base-url").value,
+        api_password: key ? key.value : "",
+        answer_model: model ? model.value : ""
+      })
+    }).then(function (response) {
+      return response.json();
+    }).then(function (data) {
+      result.textContent = data.message || "確かめられませんでした。";
+    }).catch(function () {
+      result.textContent = "確かめられませんでした。";
+    }).finally(function () { test.disabled = false; });
+  });
 })();
 <% end %>
 <p>
   <label>検索するプロジェクト</label>
   <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
-  <% Project.active.has_module(:wiki).sorted.each do |project| %>
+  <% Project.active.sorted.each do |project| %>
     <label class="block">
       <%= check_box_tag "settings[project_ids][]", project.id, selected.include?(project.id.to_s), id: nil %>
       <%= project.name %>
     </label>
   <% end %>
-  <em class="info">選んだプロジェクトのWikiを見られる人にだけ、上のメニューに「AI検索」が出ます。</em>
+  <em class="info">選んだプロジェクトで、チケットやWikiなどを見られる人にだけ、上のメニューに「AI検索」が出ます。</em>
 </p>

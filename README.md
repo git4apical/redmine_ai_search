@@ -1,21 +1,28 @@
-# Redmine AI検索
+# Redmine AI検索 / Redmine AI Search
 
-Wiki を検索し、見つかったページの本文だけを根拠に AI が答える Redmine プラグインです。
+日本語の説明と、英語の説明を続けて書いています。  
+Japanese documentation comes first, followed by the English documentation.
 
-質問すると、まず検索語を選び、Redmine の Wiki 検索でページを集めます。回答は、その本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかったページの一覧だけを出します。
+---
 
-API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.sakura.ad.jp/) です。
+## 日本語
 
-## 動作環境
+プロジェクト内を検索し、見つかった本文だけを根拠に AI が答える Redmine プラグインです。
+
+質問すると、まず検索語を選び、Redmine の検索と同じ対象から集めます。対象はチケット、Wiki、文書、ニュース、フォーラム、コミットです。複数プロジェクトを探すときは、プロジェクト名と説明も含みます。添付ファイルの中身は見ません。回答は、見つかった本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかった項目の一覧だけを出します。
+
+API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.sakura.ad.jp/) です。呼び方は Chat Completions を先に試し、受け口がなければ Responses を使います。
+
+### 動作環境
 
 - Redmine 6.0 以降（6.1.5 で確認）
 - Ruby 3.3
 - 追加の gem は不要
 - データベースの表は追加しない
 
-利用回数は Redmine の `files/redmine_ai_search_usage.json` に記録します。このファイルはリポジトリに含めません。
+利用回数は Redmine の `files/redmine_ai_search_usage.json` に記録します。このファイルはリポジトリに含めません。1日か月のどちらかに制限があるときは、調べるボタンの右に「残 残り/いまの上限 回」を出します。残りが30回以下になると、その数字を赤くします。横の ⓘ にマウスを乗せると、1日の上限と月の上限が分かります。どちらも無制限なら出しません。
 
-## 入れ方
+### 入れ方
 
 1. このフォルダを Redmine の `plugins/redmine_ai_search` に置く
 2. Redmine を再起動する
@@ -23,7 +30,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 
 外すときは、プラグインのフォルダを `plugins` から移して再起動します。
 
-## 設定
+### 設定
 
 管理画面のプラグイン設定で、次を指定します。
 
@@ -31,7 +38,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - 検索語を選ぶモデル、回答するモデル
 - 回答を待つ秒数
 - AI に渡す本文の上限
-- API の URL
+- API の URL。テストボタンで、画面の URL とキーで短い返事が返るか確かめられる。キー欄が空なら保存済みのキーを使う。テストは1回分の回数を使う
 - 1日に増える回数、月の上限（0 でその制限なし）
 - 質問が処理される場所と、データの扱い（AI検索の画面に出す説明）
 - 検索するプロジェクト
@@ -40,14 +47,67 @@ APIキーは Redmine の設定として保存します。ソースには含め�
 
 項目名を `api_password` にしているのは、Redmine が操作ログで `password` を含む名前を伏せるためです。
 
-「AI検索」は、設定で選んだプロジェクトの Wiki を見られるログインユーザにだけ出ます。見られないページは検索結果に入りません。
+「AI検索」は、設定で選んだプロジェクトで、チケットや Wiki などを見られるログインユーザにだけ出ます。見られないチケットやページは検索結果に入りません。プライベートな注記は、見られる人にだけ渡します。
 
-プロジェクトの中から開くと、そのプロジェクトの Wiki を探します。質問欄の横で「全プロジェクト」を選ぶと、設定でオンになっていて、かつその人が Wiki を見られるプロジェクトを横断して探します。ホームなどプロジェクトの外から開いたときは、最初から横断検索です。
+プロジェクトの中から開くと、そのプロジェクトを探します。質問欄の横で「全プロジェクト」を選ぶと、設定でオンになっていて、かつその人が検索対象を見られるプロジェクトを横断して探します。ホームなどプロジェクトの外から開いたときは、最初から横断検索です。
 
-## ライセンス
+---
+
+## English
+
+This Redmine plugin searches a project and asks an AI to answer using only the text it found.
+
+When a user asks a question, the plugin first chooses search terms, then collects the same kinds of records as Redmine search: issues, wiki pages, documents, news, forums, and commits. When the search covers more than one project, project names and descriptions are included too. Attachment contents are not searched. The answer uses only what is written in the found text. Quoted evidence is shown as the original wording, and quotes that are not in the source text are discarded. If the AI cannot be used, the plugin shows only the list of found items.
+
+The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https://ai.sakura.ad.jp/). The plugin tries Chat Completions first, and uses the Responses API if that endpoint is not available.
+
+### Requirements
+
+- Redmine 6.0 or later (tested on 6.1.5)
+- Ruby 3.3
+- No extra gems
+- No extra database tables
+
+Usage is recorded in Redmine's `files/redmine_ai_search_usage.json`. That file is not part of this repository. If a daily or monthly limit is set, the remaining count appears to the right of the search button as `残 remaining/current limit 回`. When 30 or fewer calls remain, that number turns red. Hovering the ⓘ beside it shows the daily limit and the monthly limit. If both limits are unlimited, the count is hidden.
+
+### Installation
+
+1. Copy this folder to Redmine's `plugins/redmine_ai_search`
+2. Restart Redmine
+3. Open Administration → Plugins → Redmine AI検索 and configure the plugin
+
+To remove the plugin, move its folder out of `plugins` and restart Redmine.
+
+### Settings
+
+In the plugin settings, set:
+
+- API key
+- Model for choosing search terms, and model for answering
+- Seconds to wait for an answer
+- Maximum characters of source text sent to the AI
+- API URL. The Test button checks whether a short reply comes back with the URL and key on the form. If the key field is empty, the saved key is used. A test uses one call from the allowance
+- Calls added per day, and the monthly limit (`0` means that limit is off)
+- Where the question is processed, and how the data is handled (shown on the AI search page)
+- Projects to search
+
+The API key is stored in Redmine settings and is not included in the source. The settings form does not put the saved key back into the field. Saving with the field left blank keeps the current key. To delete the key, use 「保存済みのAPIキーを削除する」.
+
+The field is named `api_password` because Redmine masks parameter names that contain `password` in the logs.
+
+AI検索 appears only for signed-in users who can view issues, wiki pages, or the other search targets in a project selected in the settings. Issues and pages the user cannot view are left out of the results. Private notes are passed only to users who can see them.
+
+Opened from inside a project, the search stays in that project. Choosing 「全プロジェクト」 beside the question searches every enabled project whose search targets the user can view. Opened from outside a project, such as Home, the search starts across those projects.
+
+---
+
+## ライセンス / License
 
 Copyright (C) 2026 Shinsuke Kawano
 
 このプログラムはフリーソフトウェアです。Free Software Foundation が発行する GNU General Public License バージョン 2 の条件で再配布および改変できます。
 
-全文は [LICENSE](LICENSE) を見てください。
+This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License version 2 as published by the Free Software Foundation.
+
+全文は [LICENSE](LICENSE) を見てください。  
+See [LICENSE](LICENSE) for the full text.

@@ -11,12 +11,31 @@ module RedmineAiSearch
     def initialize(daily, monthly, path: Rails.root.join("files", "redmine_ai_search_usage.json"), now: Time.now.getlocal("+09:00"))
       @now = now
       @path = path
-      @so_far = unlimited_if_zero((daily.presence || DEFAULT_DAILY).to_i * now.day)
-      @monthly = unlimited_if_zero((monthly.presence || DEFAULT_MONTHLY).to_i)
+      @daily = (daily.presence || DEFAULT_DAILY).to_i
+      @monthly_limit = (monthly.presence || DEFAULT_MONTHLY).to_i
+      @so_far = unlimited_if_zero(@daily * now.day)
+      @monthly = unlimited_if_zero(@monthly_limit)
     end
 
     def remaining
       update { |used| used }
+    end
+
+    # どちらかに制限があるときだけ、画面に出す。
+    def limited?
+      @so_far.finite? || @monthly.finite?
+    end
+
+    # いま止めている上限。1日分の積み上げと月の上限のうち、小さいほう。
+    def cap
+      value = [@so_far, @monthly].min
+      value.finite? ? value.to_i : nil
+    end
+
+    def limit_hint
+      daily = @daily.zero? ? "1日の上限はありません。" : "1日の上限は#{@daily}回です。余りは月内で繰り越します。"
+      monthly = @monthly_limit.zero? ? "月の上限はありません。" : "月の上限は#{@monthly_limit}回です。"
+      "#{daily}#{monthly}"
     end
 
     def take!

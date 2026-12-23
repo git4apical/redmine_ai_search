@@ -65,7 +65,21 @@ module RedmineAiSearch
                                else
                                  settings["api_password"].to_s
                                end
+    # 呼び方はテストで決める。URL が変わったら、次の呼び出しでやり直す。
+    url_changed = incoming["base_url"].to_s.strip.chomp("/") != settings["base_url"].to_s.strip.chomp("/")
+    incoming["api_style"] = url_changed ? "" : settings["api_style"].to_s
     incoming
+  end
+
+  # 保存済みの URL で通った呼び方だけを残す。テスト中の未保存 URL では変えない。
+  def self.remember_api_style(style, base)
+    return unless %w[chat responses].include?(style)
+    return unless base.to_s == settings["base_url"].to_s.strip.chomp("/")
+    return if settings["api_style"].to_s == style
+
+    current = settings
+    current["api_style"] = style
+    Setting.plugin_redmine_ai_search = current
   end
 
   # プラグイン設定の保存は Redmine 本体が行うので、書き込みの直前でキーを残す。
@@ -82,14 +96,46 @@ module RedmineAiSearch
     end
   end
 
-  # 設定で選んだプロジェクトのうち、ログイン中の人が Wiki を見られるもの。
+  # Redmine の検索と同じ種類。projects は複数プロジェクトを探すときだけ使う。
+  SEARCH_MODULES = {
+    "issues" => :issue_tracking,
+    "news" => :news,
+    "documents" => :documents,
+    "changesets" => :repository,
+    "wiki_pages" => :wiki,
+    "messages" => :boards
+  }.freeze
+  SEARCH_PERMISSIONS = {
+    "issues" => :view_issues,
+    "news" => :view_news,
+    "documents" => :view_documents,
+    "changesets" => :view_changesets,
+    "wiki_pages" => :view_wiki_pages,
+    "messages" => :view_messages
+  }.freeze
+
+  def self.search_types(projects)
+    types = Redmine::Search.available_search_types.map(&:to_s)
+    types.delete("projects") if projects.size <= 1
+    types.select do |type|
+      next projects.any? { |project| project.visible? } if type == "projects"
+
+      permission = SEARCH_PERMISSIONS[type]
+      mod = SEARCH_MODULES[type]
+      permission && projects.any? do |project|
+        (mod.nil? || project.module_enabled?(mod)) && User.current.allowed_to?(permission, project)
+      end
+    end
+  end
+
+  # 設定で選んだプロジェクトのうち、ログイン中の人が検索対象を1つでも見られるもの。
   def self.projects
     return [] unless User.current.logged?
 
     ids = Array(settings["project_ids"]).reject(&:blank?)
     return [] if ids.empty?
 
-    Project.active.where(id: ids).select { |project| User.current.allowed_to?(:view_wiki_pages, project) }
+    Project.active.where(id: ids).select { |project| search_types([project]).any? }
   end
 
   # scope が all、または今のプロジェクトが対象外なら、見られる対象をすべて返す。

@@ -12,21 +12,23 @@ module RedmineAiSearch
       @base = settings["base_url"].to_s.strip.chomp("/")
       @key = settings["api_password"].to_s.strip
       @usage = usage
+      @style = settings["api_style"].to_s == "responses" ? "responses" : "chat"
     end
 
+    attr_reader :style
+
     # timeout 秒で返事がなければ打ち切る。
+    # Chat Completions の受け口がなければ、Responses を試す。
     def ask(system, user, model:, timeout:, options: {})
       raise Unusable, "AIのAPIキーが設定されていません。" if @key.empty?
 
       @usage.take!
-      request = Net::HTTP::Post.new(URI("#{@base}/chat/completions"), "Content-Type" => "application/json")
-      request.body = JSON.generate({
-        model: model,
-        messages: [{ role: "system", content: system }, { role: "user", content: user }],
-        max_tokens: 8000
-      }.merge(options))
       started = Time.now
-      response = send_request(request, timeout)
+      response = post_ask(@style, system, user, model, timeout, options)
+      if @style == "chat" && endpoint_missing?(response)
+        @style = "responses"
+        response = post_ask(@style, system, user, model, timeout, options)
+      end
       seconds = (Time.now - started).round(1)
       unless response.is_a?(Net::HTTPSuccess)
         Rails.logger.warn("[redmine_ai_search] #{model} HTTP #{response.code} #{seconds}s: #{response.body.to_s.first(300)}")
@@ -34,9 +36,11 @@ module RedmineAiSearch
       end
 
       body = JSON.parse(response.body)
-      Rails.logger.info("[redmine_ai_search] #{model} #{seconds}s " \
-                        "in=#{body.dig('usage', 'prompt_tokens')} out=#{body.dig('usage', 'completion_tokens')}")
-      body.dig("choices", 0, "message", "content").to_s.sub(%r{\A.*</think>}m, "")
+      Rails.logger.info("[redmine_ai_search] #{model} #{@style} #{seconds}s " \
+                        "in=#{token_count(body, 'prompt_tokens', 'input_tokens')} " \
+                        "out=#{token_count(body, 'completion_tokens', 'output_tokens')}")
+      RedmineAiSearch.remember_api_style(@style, @base)
+      reply_text(body).sub(%r{\A.*</think>}m, "")
     rescue *NETWORK_ERRORS => e
       Rails.logger.warn("[redmine_ai_search] #{model} #{e.class}: #{e.message}")
       raise Unavailable, "AIから時間内に回答がありませんでした。"
@@ -56,6 +60,62 @@ module RedmineAiSearch
     end
 
     private
+
+    def post_ask(style, system, user, model, timeout, options)
+      path = style == "responses" ? "responses" : "chat/completions"
+      request = Net::HTTP::Post.new(URI("#{@base}/#{path}"), "Content-Type" => "application/json")
+      request.body = JSON.generate(ask_body(style, system, user, model, options))
+      send_request(request, timeout)
+    end
+
+    def ask_body(style, system, user, model, options)
+      effort = options[:reasoning_effort] || options["reasoning_effort"]
+      if style == "responses"
+        body = {
+          model: model,
+          instructions: system,
+          input: user,
+          max_output_tokens: 8000,
+          store: false
+        }
+        body[:reasoning] = { effort: effort } if effort
+        body
+      else
+        {
+          model: model,
+          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          max_tokens: 8000
+        }.merge(options)
+      end
+    end
+
+    def reply_text(body)
+      text = body.dig("choices", 0, "message", "content").to_s
+      return text unless text.empty?
+
+      Array(body["output"]).each do |item|
+        next unless item.is_a?(Hash) && item["type"] == "message"
+
+        Array(item["content"]).each do |part|
+          next unless part.is_a?(Hash)
+
+          value = part["text"].to_s
+          return value unless value.empty?
+        end
+      end
+      body["output_text"].to_s
+    end
+
+    def token_count(body, chat_key, responses_key)
+      body.dig("usage", chat_key) || body.dig("usage", responses_key)
+    end
+
+    # モデル名の誤りによる 404 では、呼び方を切り替えない。
+    def endpoint_missing?(response)
+      return false unless response && %w[404 405].include?(response.code)
+
+      response.body.to_s !~ /model_not_found|does not exist|model .* not found/i
+    end
 
     # 待つ秒数はサーバの指示に従う。指示がなければ 5 秒、長くても 10 秒。
     def error_for(response)
