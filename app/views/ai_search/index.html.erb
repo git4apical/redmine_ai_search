@@ -1,19 +1,29 @@
 <% html_title "AI検索" %>
+<% current_searchable = current_search_project_for_view %>
+<% ask_path = @project ? project_ai_search_ask_path(@project) : ai_search_ask_path %>
+<% notice = RedmineAiSearch.notice(RedmineAiSearch.settings) %>
 <h2>AI検索</h2>
-<p>質問を入力すると、Wiki（<%= @projects.map(&:name).join("、") %>）を調べて答えます。</p>
+<% if notice.present? %>
+  <p class="ai-search-note"><%= notice %></p>
+<% end %>
 
 <form id="ai-search-form">
-  <input type="text" id="ai-search-question" maxlength="<%= AiSearchController::MAX_QUESTION %>" autocomplete="off" autofocus
-         aria-label="質問" placeholder="例：修理を頼むときの手順は？">
-  <input type="submit" id="ai-search-submit" value="調べる">
+  <div class="box">
+    <p>
+      <input type="text" id="ai-search-question" size="60" maxlength="<%= AiSearchController::MAX_QUESTION %>"
+             autocomplete="off" autofocus aria-label="質問" placeholder="例：修理を頼むときの手順は？">
+      <% if current_searchable && @allowed_projects.size > 1 %>
+        <%= select_tag "scope", options_for_select([["全プロジェクト", "all"], [current_searchable.name, ""]], @scope),
+                       id: "ai-search-scope", aria: { label: "検索範囲" } %>
+      <% end %>
+    </p>
+  </div>
+  <p><input type="submit" id="ai-search-submit" value="調べる"></p>
 </form>
-<p class="ai-search-note">質問は管理者が確認できます。<%= RedmineAiSearch.notice(RedmineAiSearch.settings) %></p>
 
 <div id="ai-search-result" aria-live="polite"></div>
 
 <style>
-  #ai-search-form { display: flex; gap: 8px; max-width: 760px; }
-  #ai-search-question { flex: 1; min-width: 0; font-size: 16px; padding: 6px 8px; height: auto; }
   .ai-search-note { color: #666; font-size: 0.9em; }
   #ai-search-result { max-width: 760px; line-height: 1.7; }
   #ai-search-result .answer { font-size: 1.15em; white-space: pre-wrap; }
@@ -24,8 +34,14 @@
 (function () {
   var form = document.getElementById("ai-search-form");
   var input = document.getElementById("ai-search-question");
+  var scope = document.getElementById("ai-search-scope");
   var button = document.getElementById("ai-search-submit");
   var box = document.getElementById("ai-search-result");
+  var defaultScope = <%= raw @scope.to_json %>;
+
+  function currentScope() {
+    return scope ? scope.value : defaultScope;
+  }
 
   // 文字は必ず textContent で入れる（AIの回答をHTMLとして解釈させない）
   function add(parent, tag, text, className) {
@@ -70,14 +86,14 @@
     var timer = setTimeout(function () {
       status.textContent = "時間がかかっています。もう少しお待ちください（1分ほどかかることがあります）…";
     }, 8000);
-    fetch("<%= j ai_search_ask_path %>", {
+    fetch("<%= j ask_path %>", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content
       },
-      body: JSON.stringify({ question: question })
+      body: JSON.stringify({ question: question, scope: currentScope() })
     }).then(function (response) {
       return response.json();
     }).then(show).catch(function () {

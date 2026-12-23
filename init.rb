@@ -7,7 +7,7 @@ Redmine::Plugin.register :redmine_ai_search do
   author "Shinsuke Kawano"
   author_url "https://github.com/git4apical"
   description "Wikiを検索し、見つかった本文だけを根拠にAIが答える。"
-  version "0.2.1"
+  version "0.2.4"
   requires_redmine version_or_higher: "6.0.0"
 
   # APIキーの項目名に password を含めるのは、Redmine が操作ログで自動的に伏せる名前だから。
@@ -25,10 +25,13 @@ Redmine::Plugin.register :redmine_ai_search do
     "notice_data" => "not_stored"
   }
 
-  menu :top_menu, :ai_search, { controller: "ai_search", action: "index" },
+  menu :top_menu, :ai_search, :ai_search_menu_url,
        caption: "AI検索", if: proc { RedmineAiSearch.projects.any? }
 end
 
 # 設定の保存口は、プラグイン登録のあとで用意される。
 require_relative "lib/redmine_ai_search"
+require_relative "app/helpers/ai_search_helper"
 RedmineAiSearch.install_settings_guard!
+# 上のメニューは全画面で描くので、ヘルパーを全体に入れる。
+ApplicationController.helper AiSearchHelper

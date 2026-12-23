@@ -78,7 +78,7 @@
   function update() {
     data.disabled = <%= raw RedmineAiSearch::NO_DATA_NOTICE.to_json %>.indexOf(place.value) >= 0;
     document.getElementById("ai-search-preview").textContent =
-      "質問は管理者が確認できます。" + text(place) + (data.disabled ? "" : text(data));
+      text(place) + (data.disabled ? "" : text(data));
     var warning = "";
     if (place.value === "internal") warning = "APIのURLが社内のサーバになっているか確かめてください。";
     else if (!data.disabled && data.value === "trained") warning = "Wikiの本文も送られます。規程などの検索には使わないことをおすすめします。";

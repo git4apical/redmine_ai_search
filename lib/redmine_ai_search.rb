@@ -92,6 +92,15 @@ module RedmineAiSearch
     Project.active.where(id: ids).select { |project| User.current.allowed_to?(:view_wiki_pages, project) }
   end
 
+  # scope が all、または今のプロジェクトが対象外なら、見られる対象をすべて返す。
+  def self.projects_for(scope, project, allowed = projects)
+    if scope.to_s == "all" || project.nil? || allowed.none? { |item| item.id == project.id }
+      allowed
+    else
+      allowed.select { |item| item.id == project.id }
+    end
+  end
+
   # 全角半角、大文字小文字、空白、Markdown の記号の違いを無視して比べるための形。
   def self.normalize(text)
     text.to_s.unicode_normalize(:nfkc).downcase.gsub(/[\s*_`|>#\\]+/, "")
