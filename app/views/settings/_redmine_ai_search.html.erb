@@ -30,6 +30,18 @@
   </p>
 <% end %>
 <p>
+  <label>検索語を選ぶプロンプト</label>
+  <%= text_area_tag "settings[word_prompt]", current["word_prompt"], cols: 80, rows: 8, id: "ai-search-word-prompt" %>
+  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-word-prompt">初期設定に戻す</button>
+  <em class="info">初期の文は英語です。空にして保存しても、初期の文に戻します。</em>
+</p>
+<p>
+  <label>回答するプロンプト</label>
+  <%= text_area_tag "settings[answer_prompt]", current["answer_prompt"], cols: 80, rows: 10, id: "ai-search-answer-prompt" %>
+  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-answer-prompt">初期設定に戻す</button>
+  <em class="info">初期の文は英語で、質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。</em>
+</p>
+<p>
   <label>回答を待つ秒数</label>
   <%= number_field_tag "settings[answer_timeout]", current["answer_timeout"], min: 5, max: 60 %>
   <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、検索結果だけを表示します。</em>
@@ -89,6 +101,17 @@
   place.addEventListener("change", update);
   data.addEventListener("change", update);
   update();
+
+  var promptDefaults = {
+    "ai-search-word-prompt": <%= raw RedmineAiSearch::DEFAULT_WORD_PROMPT.to_json %>,
+    "ai-search-answer-prompt": <%= raw RedmineAiSearch::DEFAULT_ANSWER_PROMPT.to_json %>
+  };
+  document.querySelectorAll(".ai-search-reset-prompt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var field = document.getElementById(button.dataset.target);
+      if (field && promptDefaults[button.dataset.target]) field.value = promptDefaults[button.dataset.target];
+    });
+  });
 
   var test = document.getElementById("ai-search-test");
   var result = document.getElementById("ai-search-test-result");
