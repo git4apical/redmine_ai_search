@@ -42,6 +42,11 @@
   <em class="info">初期の文は英語で、資料が別の言語でも質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。</em>
 </p>
 <p>
+  <label>検索語を待つ秒数</label>
+  <%= number_field_tag "settings[word_timeout]", current["word_timeout"], min: 5, max: 60 %>
+  <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、質問文の言葉だけで探します。</em>
+</p>
+<p>
   <label>回答を待つ秒数</label>
   <%= number_field_tag "settings[answer_timeout]", current["answer_timeout"], min: 5, max: 60 %>
   <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、検索結果だけを表示します。</em>

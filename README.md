@@ -37,7 +37,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - APIキー
 - 検索語を選ぶモデル、回答するモデル
 - 検索語を選ぶプロンプト、回答するプロンプト。初期の文は英語。「初期設定に戻す」か、空にして保存すると初期の文に戻る。検索語は、初期の文では題名に多い言語で書く。回答は、初期の文では資料が別の言語でも質問と同じ言語で返す
-- 回答を待つ秒数
+- 検索語を待つ秒数、回答を待つ秒数
 - AI に渡す本文の上限
 - API の URL。テストボタンで、画面の URL とキーで短い返事が返るか確かめられる。キー欄が空なら保存済みのキーを使う。テストは1回分の回数を使う
 - 1日に増える回数、月の上限（0 でその制限なし）
@@ -86,7 +86,7 @@ In the plugin settings, set:
 - API key
 - Model for choosing search terms, and model for answering
 - Prompt for choosing search terms, and prompt for answering. The default text is English. The reset button, or saving the field empty, restores the default text. The default search prompt asks for terms in the language used in the titles. The default answer prompt asks for the same language as the question, even when the materials are in another language
-- Seconds to wait for an answer
+- Seconds to wait for search terms, and seconds to wait for an answer
 - Maximum characters of source text sent to the AI
 - API URL. The Test button checks whether a short reply comes back with the URL and key on the form. If the key field is empty, the saved key is used. A test uses one call from the allowance
 - Calls added per day, and the monthly limit (`0` means that limit is off)

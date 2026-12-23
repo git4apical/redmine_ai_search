@@ -7,7 +7,6 @@ module RedmineAiSearch
     MAX_WORDS = 8
     MAX_TITLES = 200
     MAX_CONCURRENT = 2 # AI の返事待ちで Redmine 全体が詰まらないようにする
-    WORDS_TIMEOUT = 5
     FORMAT_NOTE = "\nReturn only the specified JSON. Do not add an explanation."
     # 会話の言い回し。本文の検索語にはしない。
     COLLOQUIAL = /どうなって|どうしたら|どうすれば|どうする|んだっけ|んだろう|でしょうか|ですか|ますか|教えて|ください|お願い|なのか|とは\z/
@@ -46,22 +45,34 @@ module RedmineAiSearch
     end
 
     # AI が遅い、または失敗したときは空。質問文の単語だけで検索を続ける。
+    # 時間切れや失敗のときは、同じモデルで1回だけ仕切り直す。
     def ai_words
       return [] if @notice
 
       model = @settings["word_model"].to_s
       options = model.include?("gpt-oss") ? { reasoning_effort: "low" } : {}
-      reply = @client.ask(word_prompt, "質問: #{@question}\n\n題名の一覧:\n#{titles.join("\n")}",
-                          model: model, timeout: WORDS_TIMEOUT, options: options)
-      list = parse(reply, /\[.*\]/m)
-      return [] unless list.is_a?(Array)
+      prompt = word_prompt
+      retried = false
+      begin
+        reply = @client.ask(prompt, "質問: #{@question}\n\n題名の一覧:\n#{titles.join("\n")}",
+                            model: model, timeout: word_timeout, options: options)
+        list = parse(reply, /\[.*\]/m)
+        raise Malformed, "AIの回答を読み取れませんでした。" unless list.is_a?(Array)
 
-      list.grep(String).flat_map(&:split).filter_map { |word| content_word(word) }.uniq.first(MAX_WORDS)
-    rescue Exhausted => e
-      @notice = e.message
-      []
-    rescue Unavailable
-      []
+        list.grep(String).flat_map(&:split).filter_map { |word| content_word(word) }.uniq.first(MAX_WORDS)
+      rescue Exhausted => e
+        @notice = e.message
+        []
+      rescue Unusable
+        []
+      rescue Unavailable => e
+        return [] if retried
+
+        retried = true
+        sleep e.wait if e.is_a?(RateLimited)
+        prompt = word_prompt + FORMAT_NOTE if e.is_a?(Malformed)
+        retry
+      end
     end
 
     # 質問文にそのまま出てくる単語。漢字、かな、英数字の続きを抜き出す。
@@ -130,6 +141,12 @@ module RedmineAiSearch
         prompt = answer_prompt + FORMAT_NOTE if e.is_a?(Malformed)
         retry
       end
+    end
+
+    def word_timeout
+      seconds = @settings["word_timeout"].to_i
+      seconds = 15 if seconds <= 0
+      seconds.clamp(5, 60)
     end
 
     def word_prompt
