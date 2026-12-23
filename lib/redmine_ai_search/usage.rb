@@ -21,6 +21,22 @@ module RedmineAiSearch
       update { |used| used }
     end
 
+    # 今月これまでに数えた回数。月が替わっていれば 0。
+    def used
+      month = @now.strftime("%Y-%m")
+      data = JSON.parse(File.read(@path))
+      data["month"] == month ? data["used"].to_i : 0
+    rescue Errno::ENOENT, JSON::ParserError
+      0
+    end
+
+    # 提供元の画面に合わせて、今月の使用回数を手で直す。
+    def set_used(count)
+      count = [count.to_i, 0].max
+      update { |_used| count }
+      count
+    end
+
     # どちらかに制限があるときだけ、画面に出す。
     def limited?
       @so_far.finite? || @monthly.finite?

@@ -116,6 +116,13 @@ module RedmineAiSearch
     # プロンプトを空にしたときと、以前の初期文のままのときは、新しい初期の文に戻す。
     incoming["word_prompt"] = DEFAULT_WORD_PROMPT if stale_prompt?(incoming["word_prompt"], PREVIOUS_WORD_PROMPT)
     incoming["answer_prompt"] = DEFAULT_ANSWER_PROMPT if stale_prompt?(incoming["answer_prompt"], PREVIOUS_ANSWER_PROMPT)
+    # 使用回数は設定ではなくファイルに持つ。画面で直したときだけ書き換える。
+    used = incoming.delete("used_calls")
+    was = incoming.delete("used_calls_was")
+    if used.present? && used.to_s != was.to_s
+      Usage.new(incoming["daily_calls"].presence || settings["daily_calls"],
+                incoming["monthly_calls"].presence || settings["monthly_calls"]).set_used(used)
+    end
     incoming
   end
 

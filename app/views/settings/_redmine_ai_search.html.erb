@@ -72,6 +72,13 @@
   <%= number_field_tag "settings[monthly_calls]", current["monthly_calls"], min: 0 %>
   <em class="info">0にすると月の上限をなくします。さくらの無料枠は月3000回です。</em>
 </p>
+<% used = RedmineAiSearch::Usage.new(current["daily_calls"], current["monthly_calls"]).used %>
+<p>
+  <label>今月使った回数</label>
+  <%= hidden_field_tag "settings[used_calls_was]", used, id: nil %>
+  <%= number_field_tag "settings[used_calls]", used, min: 0 %>
+  <em class="info">APIは回数を返さないので、こちらで数えています。提供元の画面と違うときは、この数を直して保存します。</em>
+</p>
 <p>
   <label>質問が処理される場所</label>
   <%= select_tag "settings[notice_place]", options_for_select(

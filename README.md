@@ -20,7 +20,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - 追加の gem は不要
 - データベースの表は追加しない
 
-利用回数は Redmine の `files/redmine_ai_search_usage.json` に記録します。このファイルはリポジトリに含めません。1日か月のどちらかに制限があるときは、調べるボタンの右に「残 残り/いまの上限 回」を出します。残りが30回以下になると、その数字を赤くします。横の ⓘ にマウスを乗せると、1日の上限と月の上限が分かります。どちらも無制限なら出しません。
+利用回数は Redmine の `files/redmine_ai_search_usage.json` に記録します。このファイルはリポジトリに含めません。API は回数を返さないので、プラグイン設定の「今月使った回数」で手作業でも直せます。1日か月のどちらかに制限があるときは、調べるボタンの右に「残 残り/いまの上限 回」を出します。残りが30回以下になると、その数字を赤くします。横の ⓘ にマウスを乗せると、1日の上限と月の上限が分かります。どちらも無制限なら出しません。
 
 ### 入れ方
 
@@ -40,7 +40,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - 検索語を待つ秒数、回答を待つ秒数
 - AI に渡す本文の上限
 - API の URL。テストボタンで、画面の URL とキーで短い返事が返るか確かめられる。キー欄が空なら保存済みのキーを使う。テストは1回分の回数を使う
-- 1日に増える回数、月の上限（0 でその制限なし）
+- 1日に増える回数、月の上限（0 でその制限なし）、今月使った回数
 - 質問が処理される場所と、データの扱い（AI検索の画面に出す説明）
 - 検索するプロジェクト
 
@@ -69,7 +69,7 @@ The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https:/
 - No extra gems
 - No extra database tables
 
-Usage is recorded in Redmine's `files/redmine_ai_search_usage.json`. That file is not part of this repository. If a daily or monthly limit is set, the remaining count appears to the right of the search button as `残 remaining/current limit 回`. When 30 or fewer calls remain, that number turns red. Hovering the ⓘ beside it shows the daily limit and the monthly limit. If both limits are unlimited, the count is hidden.
+Usage is recorded in Redmine's `files/redmine_ai_search_usage.json`. That file is not part of this repository. The API does not return the request count, so the plugin settings include 「今月使った回数」 for a manual correction. If a daily or monthly limit is set, the remaining count appears to the right of the search button as `残 remaining/current limit 回`. When 30 or fewer calls remain, that number turns red. Hovering the ⓘ beside it shows the daily limit and the monthly limit. If both limits are unlimited, the count is hidden.
 
 ### Installation
 
@@ -89,7 +89,7 @@ In the plugin settings, set:
 - Seconds to wait for search terms, and seconds to wait for an answer
 - Maximum characters of source text sent to the AI
 - API URL. The Test button checks whether a short reply comes back with the URL and key on the form. If the key field is empty, the saved key is used. A test uses one call from the allowance
-- Calls added per day, and the monthly limit (`0` means that limit is off)
+- Calls added per day, the monthly limit (`0` means that limit is off), and the calls used this month
 - Where the question is processed, and how the data is handled (shown on the AI search page)
 - Projects to search
 
