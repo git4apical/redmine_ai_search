@@ -9,7 +9,7 @@ Japanese documentation comes first, followed by the English documentation.
 
 プロジェクト内を検索し、見つかった本文だけを根拠に AI が答える Redmine プラグインです。
 
-質問すると、まず検索語を選び、Redmine の検索と同じ対象から集めます。口語は本文に出る言葉へ言い換え、言い回し自体は検索語にしません。対象はチケット、Wiki、文書、ニュース、フォーラム、コミットです。複数プロジェクトを探すときは、プロジェクト名と説明も含みます。質問の単語が本文で離れて書かれていても、同じ項目にあれば探します。添付ファイルの中身は見ません。回答は、見つかった本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかった項目の一覧だけを出します。
+質問すると、まず検索語を選び、Redmine の検索と同じ対象から集めます。検索語を選ぶときは、見られる Wiki の題名、見出し、冒頭と、見られるチケットの件名を渡します。チケットの本文は渡しません。口語は本文に出る言葉へ言い換え、言い回し自体は検索語にしません。英語の質問でよく出る語も、検索語にしません。何も見つからないときは、外れた言葉を避けて検索語を一度だけ選び直します。対象はチケット、Wiki、文書、ニュース、フォーラム、コミットです。複数プロジェクトを探すときは、プロジェクト名と説明も含みます。質問の単語が本文で離れて書かれていても、同じ項目にあれば探します。見つかった項目は、見られる本文に検索語がどれだけ出るかで並べます。添付ファイルの中身は見ません。回答は、見つかった本文に書かれていることだけを使います。根拠になった文は原文のまま表示し、本文に無い引用は捨てます。AI が使えないときは、見つかった項目の一覧だけを出します。
 
 API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.sakura.ad.jp/) です。呼び方は Chat Completions を先に試し、受け口がなければ Responses を使います。
 
@@ -36,7 +36,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 
 - APIキー
 - 検索語を選ぶモデル、回答するモデル
-- 検索語を選ぶプロンプト、回答するプロンプト。初期の文は英語。「初期設定に戻す」か、空にして保存すると初期の文に戻る。検索語は、初期の文では題名に多い言語で書く。回答は、初期の文では資料が別の言語でも質問と同じ言語で返す
+- 検索語を選ぶプロンプト、回答するプロンプト。初期の文は英語。「初期設定に戻す」か、空にして保存すると初期の文に戻る。検索語は、初期の文では Wiki の見出しや冒頭、題名、件名に多い言語で書く。回答は、初期の文では資料が別の言語でも質問と同じ言語で返す
 - 検索語を待つ秒数、回答を待つ秒数
 - AI に渡す本文の上限
 - API の URL。テストボタンで、画面の URL とキーで短い返事が返るか確かめられる。キー欄が空なら保存済みのキーを使う。テストは1回分の回数を使う
@@ -58,7 +58,7 @@ APIキーは Redmine の設定として保存します。ソースには含め�
 
 This Redmine plugin searches a project and asks an AI to answer using only the text it found.
 
-When a user asks a question, the plugin first chooses search terms, then collects the same kinds of records as Redmine search. Colloquial phrasing is rewritten into words that can appear in the source text, and the colloquial phrasing itself is not used as a search term. The search covers issues, wiki pages, documents, news, forums, and commits. When the search covers more than one project, project names and descriptions are included too. Words from the question can still match when the source text writes them apart. Attachment contents are not searched. The answer uses only what is written in the found text. Quoted evidence is shown as the original wording, and quotes that are not in the source text are discarded. If the AI cannot be used, the plugin shows only the list of found items.
+When a user asks a question, the plugin first chooses search terms, then collects the same kinds of records as Redmine search. To choose those terms, it passes the titles, headings, and openings of wiki pages the user can view, and the subjects of issues the user can view. It does not pass issue bodies. Colloquial phrasing is rewritten into words that can appear in the source text, and the colloquial phrasing itself is not used as a search term. Common English question words are not used as search terms either. If nothing is found, the plugin chooses search terms once more and avoids the words that failed. The search covers issues, wiki pages, documents, news, forums, and commits. When the search covers more than one project, project names and descriptions are included too. Words from the question can still match when the source text writes them apart. Found records are ordered by how well the visible text matches the search terms. Attachment contents are not searched. The answer uses only what is written in the found text. Quoted evidence is shown as the original wording, and quotes that are not in the source text are discarded. If the AI cannot be used, the plugin shows only the list of found items.
 
 The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https://ai.sakura.ad.jp/). The plugin tries Chat Completions first, and uses the Responses API if that endpoint is not available.
 
@@ -85,7 +85,7 @@ In the plugin settings, set:
 
 - API key
 - Model for choosing search terms, and model for answering
-- Prompt for choosing search terms, and prompt for answering. The default text is English. The reset button, or saving the field empty, restores the default text. The default search prompt asks for terms in the language used in the titles. The default answer prompt asks for the same language as the question, even when the materials are in another language
+- Prompt for choosing search terms, and prompt for answering. The default text is English. The reset button, or saving the field empty, restores the default text. The default search prompt asks for terms in the language used in the wiki headings, openings, titles, and issue subjects. The default answer prompt asks for the same language as the question, even when the materials are in another language
 - Seconds to wait for search terms, and seconds to wait for an answer
 - Maximum characters of source text sent to the AI
 - API URL. The Test button checks whether a short reply comes back with the URL and key on the form. If the key field is empty, the saved key is used. A test uses one call from the allowance

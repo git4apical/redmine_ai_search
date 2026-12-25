@@ -6,6 +6,7 @@ module RedmineAiSearch
   class Search
     MAX_RECORDS = 6
     RESERVED = 3 # 質問文の単語だけで選ぶ枠。AI の単語が的外れでも押し出されない
+    MAX_CANDIDATES = 24 # 本文を読んで並べ直す件数
     MAX_HITS = 200
     MAX_PAIRS = 15
     CHUNK_SIZE = 2000
@@ -71,9 +72,16 @@ module RedmineAiSearch
           own_scores[record] += value if own
         end
       end
-      best = sort(scores)
+      pool = (sort(own_scores).first(RESERVED) + sort(scores).first(MAX_CANDIDATES)).uniq
+      best = sort(pool.to_h { |record| [record, scores[record] + body_score(record)] })
       chosen = (sort(own_scores).first(RESERVED) + best).uniq.first(MAX_RECORDS)
       best.select { |record| chosen.include?(record) }
+    end
+
+    # 題名だけでなく、見られる本文に検索語がそろっている項目を上げる。
+    def body_score(record)
+      text = RedmineAiSearch.normalize(body(record))
+      @weights.sum { |word, weight| matches?(text, word) ? weight : 0 }
     end
 
     def corpus_size

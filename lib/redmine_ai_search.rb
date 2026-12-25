@@ -20,11 +20,12 @@ module RedmineAiSearch
   DEFAULT_WORD_PROMPT = <<~TEXT.freeze
     Choose search terms for the internal Redmine. Search matches words. The targets are issues, wiki pages, documents, news, forums, and commits.
     - Choose 3 to 8 words that are likely to appear in the text that answers the question.
-    - Write the search terms in the language used in the title list. If the question is in another language, rewrite it into words that appear in those titles and the source text.
+    - Write the search terms in the language used in the materials. If the question is in another language, rewrite it into words that appear in the wiki headings, openings, titles, and issue subjects.
     - Include at least one short word of 2 or more characters. Do not use a sentence or an "A of B" form.
-    - Include formal terms and paraphrases. If the title list contains words related to the question, use those words too. Do not use unrelated titles.
+    - Include formal terms and paraphrases. If the materials contain words related to the question, use those words too. Do not use unrelated titles.
     - Rewrite colloquial phrasing into words that are likely to appear in the source text. Do not return the colloquial phrasing itself.
     - Do not include words that appear everywhere, such as "method" or "case".
+    - If the message says the previous words found nothing, choose different words from the materials. Do not repeat the failed words.
     Return only a JSON array. Example: ["請求書", "Dell", "発行"]
   TEXT
 
@@ -41,15 +42,27 @@ module RedmineAiSearch
   TEXT
 
   # 以前の初期文が保存されているときは、新しい初期文を使う。
-  PREVIOUS_WORD_PROMPT = <<~TEXT.freeze
-    Choose search terms for the internal Redmine. Search matches words. The targets are issues, wiki pages, documents, news, forums, and commits.
-    - Choose 3 to 8 words that are likely to appear in the text that answers the question.
-    - Include at least one short word of 2 or more characters. Do not use a sentence or an "A of B" form.
-    - Include formal terms and paraphrases. If the title list contains words related to the question, use those words too. Do not use unrelated titles.
-    - Rewrite colloquial phrasing into words that are likely to appear in the source text. Do not return the colloquial phrasing itself.
-    - Do not include words that appear everywhere, such as "method" or "case".
-    Return only a JSON array. Example: ["請求書", "Dell", "発行"]
-  TEXT
+  PREVIOUS_WORD_PROMPTS = [
+    <<~TEXT,
+      Choose search terms for the internal Redmine. Search matches words. The targets are issues, wiki pages, documents, news, forums, and commits.
+      - Choose 3 to 8 words that are likely to appear in the text that answers the question.
+      - Write the search terms in the language used in the title list. If the question is in another language, rewrite it into words that appear in those titles and the source text.
+      - Include at least one short word of 2 or more characters. Do not use a sentence or an "A of B" form.
+      - Include formal terms and paraphrases. If the title list contains words related to the question, use those words too. Do not use unrelated titles.
+      - Rewrite colloquial phrasing into words that are likely to appear in the source text. Do not return the colloquial phrasing itself.
+      - Do not include words that appear everywhere, such as "method" or "case".
+      Return only a JSON array. Example: ["請求書", "Dell", "発行"]
+    TEXT
+    <<~TEXT
+      Choose search terms for the internal Redmine. Search matches words. The targets are issues, wiki pages, documents, news, forums, and commits.
+      - Choose 3 to 8 words that are likely to appear in the text that answers the question.
+      - Include at least one short word of 2 or more characters. Do not use a sentence or an "A of B" form.
+      - Include formal terms and paraphrases. If the title list contains words related to the question, use those words too. Do not use unrelated titles.
+      - Rewrite colloquial phrasing into words that are likely to appear in the source text. Do not return the colloquial phrasing itself.
+      - Do not include words that appear everywhere, such as "method" or "case".
+      Return only a JSON array. Example: ["請求書", "Dell", "発行"]
+    TEXT
+  ].freeze
 
   PREVIOUS_ANSWER_PROMPT = <<~TEXT.freeze
     You guide people who use the internal Redmine. Answer only from the supplied materials, in the same language as the question.
@@ -114,7 +127,7 @@ module RedmineAiSearch
     url_changed = incoming["base_url"].to_s.strip.chomp("/") != settings["base_url"].to_s.strip.chomp("/")
     incoming["api_style"] = url_changed ? "" : settings["api_style"].to_s
     # プロンプトを空にしたときと、以前の初期文のままのときは、新しい初期の文に戻す。
-    incoming["word_prompt"] = DEFAULT_WORD_PROMPT if stale_prompt?(incoming["word_prompt"], PREVIOUS_WORD_PROMPT)
+    incoming["word_prompt"] = DEFAULT_WORD_PROMPT if stale_prompt?(incoming["word_prompt"], PREVIOUS_WORD_PROMPTS)
     incoming["answer_prompt"] = DEFAULT_ANSWER_PROMPT if stale_prompt?(incoming["answer_prompt"], PREVIOUS_ANSWER_PROMPT)
     # 使用回数は設定ではなくファイルに持つ。画面で直したときだけ書き換える。
     used = incoming.delete("used_calls")
@@ -128,14 +141,14 @@ module RedmineAiSearch
 
   # 設定が空か、以前の初期文なら、今の初期プロンプトを使う。
   def self.prompt(settings, key, fallback)
-    previous = key == "answer_prompt" ? PREVIOUS_ANSWER_PROMPT : PREVIOUS_WORD_PROMPT
+    previous = key == "answer_prompt" ? PREVIOUS_ANSWER_PROMPT : PREVIOUS_WORD_PROMPTS
     text = settings[key].to_s.strip
     stale_prompt?(text, previous) ? fallback : text
   end
 
   def self.stale_prompt?(text, previous)
     value = text.to_s.strip
-    value.empty? || value == previous.strip
+    value.empty? || Array(previous).any? { |item| value == item.strip }
   end
 
   # 保存済みの URL で通った呼び方だけを残す。テスト中の未保存 URL では変えない。

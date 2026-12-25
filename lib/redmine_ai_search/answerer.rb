@@ -6,11 +6,16 @@ module RedmineAiSearch
   class Answerer
     MAX_WORDS = 8
     MAX_TITLES = 200
+    MAX_HEADINGS = 8
+    WIKI_LEAD = 400
+    MAX_CATALOG = 32_000
     MAX_CONCURRENT = 2 # AI の返事待ちで Redmine 全体が詰まらないようにする
     FORMAT_NOTE = "\nReturn only the specified JSON. Do not add an explanation."
     # 会話の言い回し。本文の検索語にはしない。
     COLLOQUIAL = /どうなって|どうしたら|どうすれば|どうする|んだっけ|んだろう|でしょうか|ですか|ますか|教えて|ください|お願い|なのか|とは\z/
     GRAMMAR = /\A(?:して|した|してる|しない|ある|いる|なる|ない|から|ので|ため|とき|など|よう)\z/
+    # 英語の質問でよく出る語。検索語にも、質問文の強調にも使わない。
+    ENGLISH_STOP = /\A(?:an|the|and|or|but|if|of|at|by|for|with|about|to|from|in|on|into|is|are|was|were|be|been|being|am|do|does|did|can|could|should|would|will|shall|may|might|must|have|has|had|what|which|who|whom|whose|where|when|why|how|this|that|these|those|it|its|as|than|then|so|not)\z/i
 
     def initialize(question, projects, client: nil)
       @question = question
@@ -24,6 +29,7 @@ module RedmineAiSearch
       with_slot do |free|
         @notice = "ほかの人が利用中です。少し待ってからお試しください。" unless free
         search = search_records
+        search = retry_search(search) if search.records.empty? && @notice.nil?
         next result(search, message: "関係する情報が見つかりませんでした。言葉を変えてお試しください。") if search.records.empty?
         next result(search, message: "#{@notice}検索で見つかった項目だけを表示します。") if @notice
 
@@ -39,14 +45,28 @@ module RedmineAiSearch
 
     # AI が選ぶ単語は毎回変わるので、質問文の単語も必ず使う。
     def search_records
-      list = (simple_words + ai_words).uniq
+      @tried_words = ai_words
+      run_search(@tried_words)
+    end
+
+    # 何も見つからないときだけ、外れた言葉を渡して検索語を選び直す。
+    def retry_search(search)
+      words = ai_words(previous: (simple_words + Array(@tried_words)).uniq)
+      return search if (words - Array(@tried_words)).empty?
+
+      Rails.logger.info("[redmine_ai_search] retry")
+      run_search(words)
+    end
+
+    def run_search(extra)
+      list = (simple_words + extra).uniq
       Rails.logger.info("[redmine_ai_search] words=#{list.join(' ')}")
       Search.new(list, @projects, emphasized: simple_words)
     end
 
     # AI が遅い、または失敗したときは空。質問文の単語だけで検索を続ける。
     # 時間切れや失敗のときは、同じモデルで1回だけ仕切り直す。
-    def ai_words
+    def ai_words(previous: nil)
       return [] if @notice
 
       model = @settings["word_model"].to_s
@@ -54,7 +74,7 @@ module RedmineAiSearch
       prompt = word_prompt
       retried = false
       begin
-        reply = @client.ask(prompt, "質問: #{@question}\n\n題名の一覧:\n#{titles.join("\n")}",
+        reply = @client.ask(prompt, word_message(previous),
                             model: model, timeout: word_timeout, options: options)
         list = parse(reply, /\[.*\]/m)
         raise Malformed, "AIの回答を読み取れませんでした。" unless list.is_a?(Array)
@@ -89,7 +109,7 @@ module RedmineAiSearch
     def content_word(word)
       text = word.to_s.strip
       text = text.sub(/[のはをがにへとも]\z/, "") if text.match?(/\A[\p{Hiragana}ー]+\z/)
-      return if text.size < 2 || colloquial?(text) || text.match?(GRAMMAR)
+      return if text.size < 2 || colloquial?(text) || text.match?(GRAMMAR) || text.match?(ENGLISH_STOP)
 
       text
     end
@@ -98,12 +118,50 @@ module RedmineAiSearch
       text.to_s.match?(COLLOQUIAL)
     end
 
-    def titles
+    # 検索語を選ぶ材料。Wiki は見出しと冒頭まで渡し、チケットは件名だけにする。
+    def word_message(previous)
+      text = +"質問: #{@question}\n\n#{source_catalog}"
+      if previous
+        text << "\n\nThese words found nothing: #{previous.join(', ')}."
+        text << "\nChoose different words that appear in the materials. Do not repeat the failed words."
+      end
+      text
+    end
+
+    def source_catalog
+      @source_catalog ||= begin
+        parts = []
+        notes = wiki_notes
+        parts << "Wiki:\n#{notes.join("\n\n")}" if notes.any?
+        subjects = issue_subjects
+        parts << "Issue subjects:\n#{subjects.join("\n")}" if subjects.any?
+        text = parts.join("\n\n")
+        text.length > MAX_CATALOG ? text[0, MAX_CATALOG] : text
+      end
+    end
+
+    def wiki_notes
       wiki_ids = @projects.select { |project| project.module_enabled?(:wiki) && User.current.allowed_to?(:view_wiki_pages, project) }.map(&:id)
+      return [] if wiki_ids.empty?
+
+      WikiPage.joins(:wiki).preload(:content).where(wikis: { project_id: wiki_ids }).order(id: :desc).limit(MAX_TITLES).filter_map do |page|
+        next unless page.visible?
+
+        body = page.content&.text.to_s
+        headings = body.scan(/^(?:\#{1,6}[ \t]+|h[1-6]\.[ \t]*)(.+)$/i).flatten.map { |line| line.to_s.strip }.reject(&:empty?).first(MAX_HEADINGS)
+        lead = body.gsub(/\s+/, " ").strip[0, WIKI_LEAD].to_s
+        lines = ["Title: #{page.title}"]
+        lines << "Headings: #{headings.join(' / ')}" if headings.any?
+        lines << "Opening: #{lead}" if lead.present?
+        lines.join("\n")
+      end
+    end
+
+    def issue_subjects
       issue_ids = @projects.select { |project| project.module_enabled?(:issue_tracking) && User.current.allowed_to?(:view_issues, project) }.map(&:id)
-      wiki = wiki_ids.empty? ? [] : WikiPage.joins(:wiki).where(wikis: { project_id: wiki_ids }).order(id: :desc).limit(MAX_TITLES).pluck(:title)
-      issues = issue_ids.empty? ? [] : Issue.visible.where(project_id: issue_ids).order(id: :desc).limit(MAX_TITLES).pluck(:subject)
-      (wiki + issues).first(MAX_TITLES)
+      return [] if issue_ids.empty?
+
+      Issue.visible.where(project_id: issue_ids).order(id: :desc).limit(MAX_TITLES).pluck(:subject)
     end
 
     def answer(search)
