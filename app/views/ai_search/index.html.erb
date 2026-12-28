@@ -86,6 +86,7 @@
     box.textContent = "";
     if (data.answer) add(box, "p", data.answer, "answer");
     if (data.message) add(box, "p", data.message, data.answer ? "warning" : "");
+    if (data.vector_message) add(box, "p", data.vector_message, "ai-search-note");
     if (data.quotes && data.quotes.length) {
       add(box, "h3", labels.quotes);
       data.quotes.forEach(function (quote) {

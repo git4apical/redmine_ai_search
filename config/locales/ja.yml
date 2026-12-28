@@ -91,6 +91,7 @@ ja:
   text_ai_search_vector_api_url_note: 空なら、上の API の URL を使います。キーも保存済みの APIキーを使います。
   text_ai_search_vector_api_model_note: "例: multilingual-e5-large。名前に e5 を含むときは、query: と passage: を付けます。"
   text_ai_search_vector_ready: 使えます。 %{model}、%{chunks} 件。
+  text_ai_search_vector_skipped: 今回はベクトル補助を使えなかったので、通常検索だけで探しました。
   text_ai_search_rebuild_idle: 保存済みの設定で作り直します。作り直しのあいだ、ベクトル補助は使いません。
   text_ai_search_rebuild_api_note: 外の埋め込みAPIを呼び、リクエスト数を使います。
   text_ai_search_rebuild_save_first: 作り方を変えたので、先に保存してください。
@@ -129,6 +130,7 @@ ja:
   error_ai_search_vector_api_incomplete: 埋め込み API の URL、キー、モデル名が足りません。
   error_ai_search_vector_index_missing: 索引がありません。モデルを置いたあと、索引を作り直してください。
   error_ai_search_vector_index_mismatch: 索引のモデルが設定と違います。索引を作り直してください。
+  error_ai_search_vector_lock: 索引の置き場所のロックファイルを Redmine が開けません。
   error_ai_search_embedding_incomplete: 埋め込みAPIの設定が足りません。
   error_ai_search_embedding_api: 埋め込みAPIがエラーを返しました（%{code}）。
   error_ai_search_embedding_malformed: 埋め込みAPIの返事が足りません。

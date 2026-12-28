@@ -24,6 +24,7 @@ namespace :redmine_ai_search do
     abort "no projects" if projects.empty?
 
     FileUtils.mkdir_p(dir)
+    RedmineAiSearch::Vectors.share_dir
     path = File.join(dir, "corpus.jsonl")
     count = 0
     File.open(path, "w") do |file|
@@ -91,7 +92,7 @@ namespace :redmine_ai_search do
       end
 
       Changeset.joins(:repository).preload(:repository).where(repositories: { project_id: ids }).find_each do |changeset|
-        next unless changeset.visible?
+        next unless changeset_visible?(changeset)
 
         file.puts({
           type: "Changeset",
@@ -114,7 +115,7 @@ namespace :redmine_ai_search do
         count += 1
       end
     end
-    File.chmod(0o640, path)
+    RedmineAiSearch::Vectors.share_path(path, 0o640)
     puts "exported=#{count}"
 
     if RedmineAiSearch::Vectors.local?
@@ -126,6 +127,9 @@ namespace :redmine_ai_search do
       write_chunks(dir)
       build_api_vectors(dir)
     end
+    %w[corpus.jsonl chunks.jsonl vectors.f32 index.json].each do |name|
+      RedmineAiSearch::Vectors.share_path(File.join(dir, name), 0o640)
+    end
     chunks = RedmineAiSearch::Vectors.index["chunks"].to_i
     RedmineAiSearch::VectorBuild.mark_done!(chunks)
     rescue SystemExit => e
@@ -136,6 +140,11 @@ namespace :redmine_ai_search do
       raise
     end
   end
+end
+
+def changeset_visible?(changeset)
+  project = changeset.repository&.project
+  project && User.current.allowed_to?(:view_changesets, project)
 end
 
 def issue_text(issue)

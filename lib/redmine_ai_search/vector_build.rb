@@ -53,6 +53,7 @@ module RedmineAiSearch
     def start!
       return fail_now(:error_ai_search_vector_disabled) unless Vectors.enabled?
       return fail_now(:error_ai_search_rebuild_dir) unless ensure_dir
+      Vectors.share_dir
       return fail_now(:error_ai_search_rebuild_memory) unless memory_ok?
       return fail_now(:error_ai_search_rebuild_running) if running?
 

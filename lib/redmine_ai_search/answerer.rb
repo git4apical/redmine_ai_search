@@ -30,15 +30,21 @@ module RedmineAiSearch
         @notice = RedmineAiSearch.t(:text_ai_search_busy) unless free
         search = search_records
         search = retry_search(search) if search.records.empty? && @notice.nil?
-        search.add_records(Vectors.records(@question, @projects))
-        next result(search, message: RedmineAiSearch.t(:text_ai_search_not_found)) if search.records.empty?
-        next result(search, message: list_only(@notice)) if @notice
-
-        begin
-          answer(search)
-        rescue Unavailable => e
-          result(search, message: list_only(e.message))
-        end
+        vectors = Vectors.new(@question, @projects)
+        search.add_records(vectors.records)
+        payload = if search.records.empty?
+                    result(search, message: RedmineAiSearch.t(:text_ai_search_not_found))
+                  elsif @notice
+                    result(search, message: list_only(@notice))
+                  else
+                    begin
+                      answer(search)
+                    rescue Unavailable => e
+                      result(search, message: list_only(e.message))
+                    end
+                  end
+        payload[:vector_message] = RedmineAiSearch.t(:text_ai_search_vector_skipped) if vectors.skip_reason
+        payload
       end
     end
 

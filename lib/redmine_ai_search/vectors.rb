@@ -108,9 +108,52 @@ module RedmineAiSearch
       return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_disabled) } unless enabled?
       return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_rebuilding) } if VectorBuild.running?
       return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_dir_missing) } unless File.directory?(dir)
+      share_dir
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_lock) } unless lock_usable?
       return api_status unless local?
 
       local_status
+    end
+
+    # 画面の Redmine は apache で動く。確認などで root が動かしても、ファイルは apache に渡す。
+    def self.runtime_uid
+      File.stat(Rails.root.join("tmp")).uid
+    rescue StandardError
+      File.stat(Rails.root).uid
+    end
+
+    def self.share_dir
+      path = dir
+      return unless File.directory?(path)
+
+      stat = File.stat(path)
+      return unless Process.euid.zero? || stat.uid == Process.euid
+
+      File.chmod((stat.mode & 0o7777) | 0o2070, path)
+    rescue StandardError
+      nil
+    end
+
+    def self.share_path(path, mode)
+      return unless File.exist?(path)
+
+      dir_gid = File.stat(File.dirname(path)).gid
+      stat = File.stat(path)
+      uid = Process.euid.zero? ? runtime_uid : stat.uid
+      return unless Process.euid.zero? || stat.uid == Process.euid
+
+      File.chown(uid, dir_gid, path) if stat.uid != uid || stat.gid != dir_gid
+      File.chmod(mode, path)
+    rescue StandardError
+      nil
+    end
+
+    def self.lock_usable?
+      path = File.join(dir, "query.lock")
+      return true unless File.exist?(path)
+
+      share_path(path, 0o660)
+      File.readable?(path) && File.writable?(path)
     end
 
     def self.local_status
@@ -142,17 +185,39 @@ module RedmineAiSearch
       { ok: true, message: RedmineAiSearch.t(:text_ai_search_vector_ready, model: model, chunks: chunks), model: model, dim: dim, chunks: chunks }
     end
 
+    attr_reader :skip_reason
+
     def initialize(question, projects)
       @question = question.to_s.strip
       @projects = projects
+      @skip_reason = nil
     end
 
     def records
-      return [] if @question.empty? || @projects.empty? || !self.class.ready? || !memory_ok?
+      @skip_reason = nil
+      return [] if @question.empty? || @projects.empty?
+      unless self.class.enabled?
+        return []
+      end
+      unless self.class.ready?
+        @skip_reason = :unavailable
+        return []
+      end
+      unless memory_ok?
+        @skip_reason = :memory
+        Rails.logger.info("[redmine_ai_search] vectors skipped: memory")
+        return []
+      end
 
       hits = query
+      if hits == :busy
+        @skip_reason = :busy
+        Rails.logger.info("[redmine_ai_search] vectors skipped: busy")
+        return []
+      end
       hits.filter_map { |hit| load_visible(hit) }
     rescue StandardError => e
+      @skip_reason = :error
       Rails.logger.info("[redmine_ai_search] vectors skipped: #{e.class}")
       []
     end
@@ -165,9 +230,11 @@ module RedmineAiSearch
     end
 
     def query
+      self.class.share_dir
       lock_path = File.join(self.class.dir, "query.lock")
       File.open(lock_path, File::RDWR | File::CREAT, 0o660) do |lock|
-        return [] unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+        self.class.share_path(lock_path, 0o660)
+        return :busy unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
         self.class.local? ? local_query : api_query
       end

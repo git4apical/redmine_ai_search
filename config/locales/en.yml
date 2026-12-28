@@ -91,6 +91,7 @@ en:
   text_ai_search_vector_api_url_note: If empty, the API URL above is used. The saved API key is used as well.
   text_ai_search_vector_api_model_note: "Example: multilingual-e5-large. If the name contains e5, query: and passage: are added."
   text_ai_search_vector_ready: "Ready. %{model}, %{chunks} chunks."
+  text_ai_search_vector_skipped: Vector assist could not be used this time, so keyword search was used alone.
   text_ai_search_rebuild_idle: Rebuilds with the saved settings. Vector assist is unused while the rebuild runs.
   text_ai_search_rebuild_api_note: This calls the external embeddings API and uses requests.
   text_ai_search_rebuild_save_first: The vector source changed. Save first.
@@ -129,6 +130,7 @@ en:
   error_ai_search_vector_api_incomplete: The embeddings API URL, key, or model name is missing.
   error_ai_search_vector_index_missing: The index is missing. Place the model, then rebuild the index.
   error_ai_search_vector_index_mismatch: The index model does not match the settings. Rebuild the index.
+  error_ai_search_vector_lock: Redmine cannot open the lock file in the index folder.
   error_ai_search_embedding_incomplete: The embeddings API settings are incomplete.
   error_ai_search_embedding_api: The embeddings API returned an error (%{code}).
   error_ai_search_embedding_malformed: The embeddings API reply was incomplete.

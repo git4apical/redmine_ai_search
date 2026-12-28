@@ -59,7 +59,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 
 外の埋め込み API を使うときは、手元のモデルと Python は不要です。索引だけを同じ置き場所に作ります。
 
-索引は、設定画面の **索引を作り直す**、または次のコマンドで作り直します。
+索引は、設定画面の **索引を作り直す**、または Redmine を動かしているユーザで次のコマンドを実行して作り直します。
 
 ```
 bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production
@@ -154,7 +154,7 @@ folder/
 
 An external embeddings API does not need the local model or Python. It still stores the index in the same folder.
 
-Rebuild the index with **Rebuild the index** on the settings page, or with:
+Rebuild the index with **Rebuild the index** on the settings page, or as the user that runs Redmine with:
 
 ```
 bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production
