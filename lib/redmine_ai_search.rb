@@ -139,7 +139,7 @@ module RedmineAiSearch
     source = incoming.key?("vector_source") ? incoming["vector_source"].to_s : settings["vector_source"].to_s
     incoming["vector_source"] = %w[small base api].include?(source) ? source : "small"
     dir = incoming.key?("vector_dir") ? incoming["vector_dir"].to_s.strip : settings["vector_dir"].to_s.strip
-    incoming["vector_dir"] = dir.presence || Vectors::DIR
+    incoming["vector_dir"] = Vectors.normalize_dir(dir)
     incoming["vector_api_url"] = (incoming.key?("vector_api_url") ? incoming["vector_api_url"] : settings["vector_api_url"]).to_s.strip.chomp("/")
     incoming["vector_api_model"] = (incoming.key?("vector_api_model") ? incoming["vector_api_model"] : settings["vector_api_model"]).to_s.strip
     scope = incoming.key?("project_scope") ? incoming["project_scope"].to_s : settings["project_scope"].to_s

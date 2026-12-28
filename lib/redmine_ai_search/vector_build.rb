@@ -58,12 +58,15 @@ module RedmineAiSearch
 
       VectorBuild.mark_running!
       log = File.join(Vectors.dir, "build-ui.log")
-      pid = Process.spawn(
-        RbConfig.ruby, Rails.root.join("bin/rake").to_s, "redmine_ai_search:build_vectors",
+      options = {
         chdir: Rails.root.to_s,
         out: [log, "a"],
-        err: [:child, :out],
-        pgroup: true
+        err: [:child, :out]
+      }
+      options[:pgroup] = true unless Gem.win_platform?
+      pid = Process.spawn(
+        RbConfig.ruby, Rails.root.join("bin/rake").to_s, "redmine_ai_search:build_vectors",
+        options
       )
       Process.detach(pid)
       current = read_state
@@ -109,11 +112,8 @@ module RedmineAiSearch
     end
 
     def memory_ok?
-      text = File.read("/proc/meminfo")
-      available = text[/MemAvailable:\s+(\d+)/, 1].to_i
-      available >= MIN_AVAILABLE_KB
-    rescue StandardError
-      false
+      available = Vectors.available_memory_kb
+      available.nil? || available >= MIN_AVAILABLE_KB
     end
 
     def alive?(pid)
@@ -125,6 +125,8 @@ module RedmineAiSearch
     rescue Errno::ESRCH
       false
     rescue Errno::EPERM
+      true
+    rescue StandardError
       true
     end
 

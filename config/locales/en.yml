@@ -87,7 +87,7 @@ en:
   text_ai_search_vector_note: Add vector search results after keyword search
   text_ai_search_vector_help: If vector assist cannot be used, keyword search continues alone. After changing the model, save and then rebuild the index.
   text_ai_search_vector_source_note: small and base are local models. base is larger and uses more memory. An external API sends the text and uses requests or tokens.
-  text_ai_search_vector_dir_note: Folder for the model, Python environment, and index. An external API also stores the index in this folder.
+  text_ai_search_vector_dir_note: Folder for the model, Python environment, and index. The default is /opt/redmine-ai-search. Another folder can be used. Redmine must be able to read and write it. An external API also stores the index in this folder.
   text_ai_search_vector_api_url_note: If empty, the API URL above is used. The saved API key is used as well.
   text_ai_search_vector_api_model_note: "Example: multilingual-e5-large. If the name contains e5, query: and passage: are added."
   text_ai_search_vector_ready: "Ready. %{model}, %{chunks} chunks."

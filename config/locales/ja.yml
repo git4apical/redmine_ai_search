@@ -87,7 +87,7 @@ ja:
   text_ai_search_vector_note: 通常検索の後ろに、ベクトル検索の結果を足す
   text_ai_search_vector_help: 使えないときは、通常検索だけで続けます。モデルを変えたら、保存してから索引を作り直してください。
   text_ai_search_vector_source_note: small と base は手元のモデルです。base の方が大きく、メモリを多く使います。外のAPIは本文を送り、回数やトークンを使います。
-  text_ai_search_vector_dir_note: モデル、Python 環境、索引を置くフォルダです。外のAPIでも、索引はこのフォルダに置きます。
+  text_ai_search_vector_dir_note: モデル、Python 環境、索引を置くフォルダです。初期値は /opt/redmine-ai-search です。別の場所にもできます。Redmine から読めて書けるフォルダにしてください。外のAPIでも、索引はこのフォルダに置きます。
   text_ai_search_vector_api_url_note: 空なら、上の API の URL を使います。キーも保存済みの APIキーを使います。
   text_ai_search_vector_api_model_note: "例: multilingual-e5-large。名前に e5 を含むときは、query: と passage: を付けます。"
   text_ai_search_vector_ready: 使えます。 %{model}、%{chunks} 件。

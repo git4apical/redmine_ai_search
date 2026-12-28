@@ -2,6 +2,7 @@
 
 require "json"
 require "open3"
+require "pathname"
 require "timeout"
 
 module RedmineAiSearch
@@ -39,7 +40,22 @@ module RedmineAiSearch
     end
 
     def self.dir
-      settings["vector_dir"].to_s.strip.presence || DIR
+      normalize_dir(settings["vector_dir"])
+    end
+
+    def self.normalize_dir(value)
+      raw = value.to_s.strip.presence || DIR
+      path = Pathname.new(raw)
+      (path.absolute? ? path : Rails.root.join(path)).to_s
+    end
+
+    def self.available_memory_kb
+      return unless File.readable?("/proc/meminfo")
+
+      value = File.read("/proc/meminfo")[/MemAvailable:\s+(\d+)/, 1]
+      value&.to_i
+    rescue StandardError
+      nil
     end
 
     def self.python
@@ -144,11 +160,8 @@ module RedmineAiSearch
     private
 
     def memory_ok?
-      text = File.read("/proc/meminfo")
-      available = text[/MemAvailable:\s+(\d+)/, 1].to_i
-      available >= MIN_AVAILABLE_KB
-    rescue StandardError
-      false
+      available = self.class.available_memory_kb
+      available.nil? || available >= MIN_AVAILABLE_KB
     end
 
     def query
