@@ -25,7 +25,7 @@ module RedmineAiSearch
     end
 
     def embed(texts, kind:, timeout:)
-      raise Unusable, "埋め込みAPIの設定が足りません。" unless ready?
+      raise Unusable, RedmineAiSearch.t(:error_ai_search_embedding_incomplete) unless ready?
 
       texts.each_slice(BATCH).flat_map { |batch| embed_batch(batch, kind, timeout) }
     end
@@ -37,15 +37,15 @@ module RedmineAiSearch
       request["Authorization"] = "Bearer #{@key}"
       request.body = JSON.generate(model: @model, input: texts.map { |text| prefixed(kind, text) })
       response = send_request(request, timeout)
-      raise Unavailable, "埋め込みAPIがエラーを返しました（#{response.code}）。" unless response.is_a?(Net::HTTPSuccess)
+      raise Unavailable, RedmineAiSearch.t(:error_ai_search_embedding_api, code: response.code) unless response.is_a?(Net::HTTPSuccess)
 
       rows = Array(JSON.parse(response.body)["data"]).sort_by { |row| row["index"].to_i }
-      raise Malformed, "埋め込みAPIの返事が足りません。" unless rows.size == texts.size
+      raise Malformed, RedmineAiSearch.t(:error_ai_search_embedding_malformed) unless rows.size == texts.size
 
       rows.map { |row| normalize(Array(row["embedding"]).map(&:to_f)) }
     rescue *NETWORK_ERRORS => e
       Rails.logger.warn("[redmine_ai_search] embeddings #{e.class}")
-      raise Unavailable, "埋め込みAPIから時間内に返事がありませんでした。"
+      raise Unavailable, RedmineAiSearch.t(:error_ai_search_embedding_timeout)
     end
 
     def prefixed(kind, text)

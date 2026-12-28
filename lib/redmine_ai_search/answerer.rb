@@ -27,17 +27,17 @@ module RedmineAiSearch
 
     def call
       with_slot do |free|
-        @notice = "ほかの人が利用中です。少し待ってからお試しください。" unless free
+        @notice = RedmineAiSearch.t(:text_ai_search_busy) unless free
         search = search_records
         search = retry_search(search) if search.records.empty? && @notice.nil?
         search.add_records(Vectors.records(@question, @projects))
-        next result(search, message: "関係する情報が見つかりませんでした。言葉を変えてお試しください。") if search.records.empty?
-        next result(search, message: "#{@notice}検索で見つかった項目だけを表示します。") if @notice
+        next result(search, message: RedmineAiSearch.t(:text_ai_search_not_found)) if search.records.empty?
+        next result(search, message: list_only(@notice)) if @notice
 
         begin
           answer(search)
         rescue Unavailable => e
-          result(search, message: "#{e.message}検索で見つかった項目だけを表示します。")
+          result(search, message: list_only(e.message))
         end
       end
     end
@@ -78,7 +78,7 @@ module RedmineAiSearch
         reply = @client.ask(prompt, word_message(previous),
                             model: model, timeout: word_timeout, options: options)
         list = parse(reply, /\[.*\]/m)
-        raise Malformed, "AIの回答を読み取れませんでした。" unless list.is_a?(Array)
+        raise Malformed, RedmineAiSearch.t(:error_ai_search_malformed) unless list.is_a?(Array)
 
         list.grep(String).flat_map(&:split).filter_map { |word| content_word(word) }.uniq.first(MAX_WORDS)
       rescue Exhausted => e
@@ -172,11 +172,11 @@ module RedmineAiSearch
 
       text = reply["answer"].to_s.strip
       if reply["found"] != true || text.empty?
-        return result(search, message: "見つかった項目の中に、答えは書かれていないようです。").merge(unanswered: true)
+        return result(search, message: RedmineAiSearch.t(:text_ai_search_unanswered)).merge(unanswered: true)
       end
 
       quotes = verified_quotes(reply["quotes"], search.records, texts)
-      warning = "回答の根拠を原文で確認できませんでした。下の項目を直接確かめてください。" if quotes.empty?
+      warning = RedmineAiSearch.t(:text_ai_search_quotes_unverified) if quotes.empty?
       result(search, answer: text, quotes: quotes, message: warning)
     end
 
@@ -187,7 +187,7 @@ module RedmineAiSearch
       begin
         reply = parse(@client.ask(prompt, user, model: @settings["answer_model"].to_s,
                                                 timeout: @settings["answer_timeout"].to_i.clamp(5, 60)), /\{.*\}/m)
-        raise Malformed, "AIの回答を読み取れませんでした。" unless reply.is_a?(Hash)
+        raise Malformed, RedmineAiSearch.t(:error_ai_search_malformed) unless reply.is_a?(Hash)
 
         reply
       rescue Unusable
@@ -239,6 +239,10 @@ module RedmineAiSearch
 
     def result(search, answer: nil, quotes: [], message: nil)
       { answer: answer, quotes: quotes, pages: search.records, message: message }
+    end
+
+    def list_only(prefix)
+      [prefix, RedmineAiSearch.t(:text_ai_search_list_only)].compact.join(" ")
     end
 
     def with_slot

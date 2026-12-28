@@ -2,19 +2,8 @@
 
 module RedmineAiSearch
   # AI検索の画面に出す説明。処理される場所とデータの扱いを設定で選び、文をつなげる。
-  # 値は [設定画面での名前, 画面に出す文]
-  NOTICE_PLACES = {
-    "none" => ["表示しない", ""],
-    "internal" => ["社内", "質問は社内のAIで処理され、外部には送られません。"],
-    "domestic" => ["国内", "質問は国内のAIサービスで処理されます。"],
-    "overseas" => ["海外", "質問は海外のAIサービスで処理されます。"],
-    "unknown" => ["不明", "質問は社外のAIサービスで処理されます。"]
-  }.freeze
-  NOTICE_DATA = {
-    "not_stored" => ["保存されない・学習されない", "AIの提供元で保存されたり、学習に使われたりすることはありません。"],
-    "stored" => ["保存される・学習されない", "AIの提供元に一定期間保存されますが、学習には使われません。個人名は書かないでください。"],
-    "trained" => ["学習されることがある・不明", "AIの学習に使われる可能性があります。個人名や社外秘の内容は書かないでください。"]
-  }.freeze
+  NOTICE_PLACE_KEYS = %w[none internal domestic overseas unknown].freeze
+  NOTICE_DATA_KEYS = %w[not_stored stored trained].freeze
   NO_DATA_NOTICE = %w[none internal].freeze # データの扱いを出さない場所
 
   DEFAULT_WORD_PROMPT = <<~TEXT.freeze
@@ -75,13 +64,26 @@ module RedmineAiSearch
     {"found": true, "answer": "answer", "quotes": [{"page": 1, "text": "copied sentence"}]}
   TEXT
 
+  def self.t(key, **options)
+    I18n.t(key, **options)
+  end
+
+  def self.notice_options(keys, prefix)
+    keys.map do |key|
+      [t(:"label_ai_search_#{prefix}_#{key}"), key, { "data-text" => t(:"text_ai_search_#{prefix}_#{key}") }]
+    end
+  end
+
   # 知らない値のときは、厳しい方の文にする。
   def self.notice(settings)
     place = settings["notice_place"]
-    text = NOTICE_PLACES.fetch(place, NOTICE_PLACES["unknown"]).last
+    place = "unknown" unless NOTICE_PLACE_KEYS.include?(place)
+    text = t(:"text_ai_search_notice_place_#{place}")
     return text if NO_DATA_NOTICE.include?(place)
 
-    text + NOTICE_DATA.fetch(settings["notice_data"], NOTICE_DATA["trained"]).last
+    data = settings["notice_data"]
+    data = "trained" unless NOTICE_DATA_KEYS.include?(data)
+    [text, t(:"text_ai_search_notice_data_#{data}")].reject(&:blank?).join(" ")
   end
 
   # AI が使えないとき(制限、エラー、回数切れ)。message は画面に出す文。
@@ -140,6 +142,10 @@ module RedmineAiSearch
     incoming["vector_dir"] = dir.presence || Vectors::DIR
     incoming["vector_api_url"] = (incoming.key?("vector_api_url") ? incoming["vector_api_url"] : settings["vector_api_url"]).to_s.strip.chomp("/")
     incoming["vector_api_model"] = (incoming.key?("vector_api_model") ? incoming["vector_api_model"] : settings["vector_api_model"]).to_s.strip
+    scope = incoming.key?("project_scope") ? incoming["project_scope"].to_s : settings["project_scope"].to_s
+    incoming["project_scope"] = scope == "all" ? "all" : "selected"
+    # すべては個別のチェックを送らないので、直前の選択は残す。
+    incoming["project_ids"] = settings["project_ids"] if incoming["project_scope"] == "all"
     # 使用回数は設定ではなくファイルに持つ。画面で直したときだけ書き換える。
     used = incoming.delete("used_calls")
     was = incoming.delete("used_calls_was")
@@ -219,11 +225,20 @@ module RedmineAiSearch
     end
   end
 
+  # 設定で選んだプロジェクト。すべて、のときは有効なプロジェクトをすべて使う。
+  def self.configured_project_ids
+    if settings["project_scope"].to_s == "all"
+      Project.active.pluck(:id)
+    else
+      Array(settings["project_ids"]).reject(&:blank?).map(&:to_i)
+    end
+  end
+
   # 設定で選んだプロジェクトのうち、ログイン中の人が検索対象を1つでも見られるもの。
   def self.projects
     return [] unless User.current.logged?
 
-    ids = Array(settings["project_ids"]).reject(&:blank?)
+    ids = configured_project_ids
     return [] if ids.empty?
 
     Project.active.where(id: ids).select { |project| search_types([project]).any? }

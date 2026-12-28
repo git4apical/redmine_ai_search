@@ -1,113 +1,117 @@
 <% current = RedmineAiSearch.settings %>
 <% selected = Array(current["project_ids"]).map(&:to_s) %>
+<% all_projects = current["project_scope"].to_s == "all" %>
+<% project_list = Project.active.sorted %>
 <% models = RedmineAiSearch::ChatClient.new(current, nil).models %>
 <% saved_key = current["api_password"].to_s.strip.present? %>
 <p>
-  <label>APIキー</label>
+  <label><%= l(:label_ai_search_api_key) %></label>
   <%= password_field_tag "settings[api_password]", "", size: 60, autocomplete: "new-password" %>
   <% if saved_key %>
-    <em class="info">APIキーは保存済みです。変えるときだけ入力してください。</em>
+    <em class="info"><%= l(:text_ai_search_api_key_saved) %></em>
     <label class="block">
       <%= check_box_tag "settings[clear_api_password]", "1", false, id: nil %>
-      保存済みのAPIキーを削除する
+      <%= l(:label_ai_search_clear_api_key) %>
     </label>
   <% end %>
 </p>
-<% { "word_model" => ["検索語を選ぶモデル", "速いモデルが向いています。"],
-     "answer_model" => ["回答するモデル", nil] }.each do |name, (label, note)| %>
+<% { "word_model" => [:label_ai_search_word_model, :text_ai_search_word_model_note],
+     "answer_model" => [:label_ai_search_answer_model, nil] }.each do |name, (label, note)| %>
   <p>
-    <label><%= label %></label>
+    <label><%= l(label) %></label>
     <% if models.empty? %>
       <%= text_field_tag "settings[#{name}]", current[name], size: 60 %>
-      <em class="info">モデルの一覧を取得できませんでした。APIキーを保存すると一覧から選べます。</em>
+      <em class="info"><%= l(:text_ai_search_models_unavailable) %></em>
     <% else %>
       <%= select_tag "settings[#{name}]", options_for_select(models | [current[name]], current[name]) %>
       <% unless models.include?(current[name]) %>
-        <strong><%= current[name] %> は一覧にありません。提供が終わった可能性があります。</strong>
+        <strong><%= l(:text_ai_search_model_missing, model: current[name]) %></strong>
       <% end %>
     <% end %>
-    <% if note %><em class="info"><%= note %></em><% end %>
+    <% if note %><em class="info"><%= l(note) %></em><% end %>
   </p>
 <% end %>
 <p>
-  <label>検索語を選ぶプロンプト</label>
+  <label><%= l(:label_ai_search_word_prompt) %></label>
   <%= text_area_tag "settings[word_prompt]", RedmineAiSearch.prompt(current, "word_prompt", RedmineAiSearch::DEFAULT_WORD_PROMPT), cols: 80, rows: 9, id: "ai-search-word-prompt" %>
-  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-word-prompt">初期設定に戻す</button>
-  <em class="info">初期の文は英語です。空にして保存しても、初期の文に戻します。</em>
+  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-word-prompt"><%= l(:label_ai_search_reset_prompt) %></button>
+  <em class="info"><%= l(:text_ai_search_word_prompt_note) %></em>
 </p>
 <p>
-  <label>回答するプロンプト</label>
+  <label><%= l(:label_ai_search_answer_prompt) %></label>
   <%= text_area_tag "settings[answer_prompt]", RedmineAiSearch.prompt(current, "answer_prompt", RedmineAiSearch::DEFAULT_ANSWER_PROMPT), cols: 80, rows: 11, id: "ai-search-answer-prompt" %>
-  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-answer-prompt">初期設定に戻す</button>
-  <em class="info">初期の文は英語で、資料が別の言語でも質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。</em>
+  <button type="button" class="ai-search-reset-prompt" data-target="ai-search-answer-prompt"><%= l(:label_ai_search_reset_prompt) %></button>
+  <em class="info"><%= l(:text_ai_search_answer_prompt_note) %></em>
 </p>
 <p>
-  <label>検索語を待つ秒数</label>
+  <label><%= l(:label_ai_search_word_timeout) %></label>
   <%= number_field_tag "settings[word_timeout]", current["word_timeout"], min: 5, max: 60 %>
-  <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、質問文の言葉だけで探します。</em>
+  <em class="info"><%= l(:text_ai_search_word_timeout_note) %></em>
 </p>
 <p>
-  <label>回答を待つ秒数</label>
+  <label><%= l(:label_ai_search_answer_timeout) %></label>
   <%= number_field_tag "settings[answer_timeout]", current["answer_timeout"], min: 5, max: 60 %>
-  <em class="info">過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、検索結果だけを表示します。</em>
+  <em class="info"><%= l(:text_ai_search_answer_timeout_note) %></em>
 </p>
 <p>
-  <label>AIに渡す本文の上限（文字）</label>
+  <label><%= l(:label_ai_search_text_budget) %></label>
   <%= number_field_tag "settings[text_budget]", current["text_budget"], min: 2000, max: 100_000, step: 1000 %>
-  <em class="info">減らすと速く安くなりますが、答えを見落としやすくなります。</em>
+  <em class="info"><%= l(:text_ai_search_text_budget_note) %></em>
 </p>
 <p>
-  <label>APIのURL</label>
+  <label><%= l(:label_ai_search_api_url) %></label>
   <%= text_field_tag "settings[base_url]", current["base_url"], size: 60, id: "ai-search-base-url" %>
-  <button type="button" id="ai-search-test">テスト</button>
-  <em class="info" id="ai-search-test-result">画面のURLで、短い返事が返るか確かめます。キー欄が空なら保存済みのキーを使います。1回分の回数を使います。</em>
+  <button type="button" id="ai-search-test"><%= l(:label_ai_search_test) %></button>
+  <em class="info" id="ai-search-test-result"><%= l(:text_ai_search_test_note) %></em>
 </p>
 <p>
-  <label>1日に増える回数</label>
+  <label><%= l(:label_ai_search_daily_calls) %></label>
   <%= number_field_tag "settings[daily_calls]", current["daily_calls"], min: 0 %>
-  <em class="info">0にすると1日ごとの制限をしません。1つの質問でAIを2〜3回呼びます。何も見つからないときは、検索語の選び直しでもう1回呼ぶことがあります。余りは月内で繰り越します。</em>
+  <em class="info"><%= l(:text_ai_search_daily_calls_note) %></em>
 </p>
 <p>
-  <label>月の上限（回数）</label>
+  <label><%= l(:label_ai_search_monthly_calls) %></label>
   <%= number_field_tag "settings[monthly_calls]", current["monthly_calls"], min: 0 %>
-  <em class="info">0にすると月の上限をなくします。さくらの無料枠は月3000回です。</em>
+  <em class="info"><%= l(:text_ai_search_monthly_calls_note) %></em>
 </p>
 <% used = RedmineAiSearch::Usage.new(current["daily_calls"], current["monthly_calls"]).used %>
 <p>
-  <label>今月使った回数</label>
+  <label><%= l(:label_ai_search_used_calls) %></label>
   <%= hidden_field_tag "settings[used_calls_was]", used, id: nil %>
   <%= number_field_tag "settings[used_calls]", used, min: 0 %>
-  <em class="info">APIは回数を返さないので、こちらで数えています。提供元の画面と違うときは、この数を直して保存します。</em>
+  <em class="info"><%= l(:text_ai_search_used_calls_note) %></em>
 </p>
 <p>
-  <label>質問が処理される場所</label>
+  <label><%= l(:label_ai_search_notice_place) %></label>
   <%= select_tag "settings[notice_place]", options_for_select(
-        RedmineAiSearch::NOTICE_PLACES.map { |key, (label, text)| [label, key, { "data-text" => text }] }, current["notice_place"]),
+        RedmineAiSearch.notice_options(RedmineAiSearch::NOTICE_PLACE_KEYS, "notice_place"), current["notice_place"]),
         id: "ai-search-place" %>
-  <em class="info">AI検索の画面に出す説明です。APIのURLを変えたら、合うものに変えてください。</em>
+  <em class="info"><%= l(:text_ai_search_notice_place_note) %></em>
 </p>
 <p>
-  <label>質問のデータの扱い</label>
+  <label><%= l(:label_ai_search_notice_data) %></label>
   <%# 灰色の欄は送信されないので、保存済みの値を代わりに送って残す %>
   <%= hidden_field_tag "settings[notice_data]", current["notice_data"], id: nil %>
   <%= select_tag "settings[notice_data]", options_for_select(
-        RedmineAiSearch::NOTICE_DATA.map { |key, (label, text)| [label, key, { "data-text" => text }] }, current["notice_data"]),
+        RedmineAiSearch.notice_options(RedmineAiSearch::NOTICE_DATA_KEYS, "notice_data"), current["notice_data"]),
         id: "ai-search-data" %>
-  <em class="info">画面に出る文：<span id="ai-search-preview"></span></em>
+  <em class="info"><%= l(:text_ai_search_notice_preview) %><span id="ai-search-preview"></span></em>
   <strong id="ai-search-warning"></strong>
 </p>
 <%= javascript_tag do %>
 (function () {
   var place = document.getElementById("ai-search-place");
   var data = document.getElementById("ai-search-data");
+  var warningInternal = <%= raw l(:text_ai_search_warning_internal).to_json %>;
+  var warningTrained = <%= raw l(:text_ai_search_warning_trained).to_json %>;
   function text(select) { return select.options[select.selectedIndex].dataset.text; }
   function update() {
     data.disabled = <%= raw RedmineAiSearch::NO_DATA_NOTICE.to_json %>.indexOf(place.value) >= 0;
     document.getElementById("ai-search-preview").textContent =
-      text(place) + (data.disabled ? "" : text(data));
+      [text(place), data.disabled ? "" : text(data)].filter(Boolean).join(" ");
     var warning = "";
-    if (place.value === "internal") warning = "APIのURLが社内のサーバになっているか確かめてください。";
-    else if (!data.disabled && data.value === "trained") warning = "チケットやWikiの本文も送られます。規程などの検索には使わないことをおすすめします。";
+    if (place.value === "internal") warning = warningInternal;
+    else if (!data.disabled && data.value === "trained") warning = warningTrained;
     document.getElementById("ai-search-warning").textContent = warning;
   }
   place.addEventListener("change", update);
@@ -127,9 +131,11 @@
 
   var test = document.getElementById("ai-search-test");
   var result = document.getElementById("ai-search-test-result");
+  var testing = <%= raw l(:text_ai_search_testing).to_json %>;
+  var testFailed = <%= raw l(:text_ai_search_test_failed).to_json %>;
   test.addEventListener("click", function () {
     test.disabled = true;
-    result.textContent = "確かめています…";
+    result.textContent = testing;
     var key = document.querySelector("input[name='settings[api_password]']");
     var model = document.querySelector("[name='settings[answer_model]']");
     fetch("<%= j ai_search_test_path %>", {
@@ -147,70 +153,97 @@
     }).then(function (response) {
       return response.json();
     }).then(function (data) {
-      result.textContent = data.message || "確かめられませんでした。";
+      result.textContent = data.message || testFailed;
     }).catch(function () {
-      result.textContent = "確かめられませんでした。";
+      result.textContent = testFailed;
     }).finally(function () { test.disabled = false; });
   });
 })();
 <% end %>
-<p>
-  <label>検索するプロジェクト</label>
-  <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
-  <% Project.active.sorted.each do |project| %>
+<details class="ai-search-projects">
+  <summary>
+    <%= l(:label_ai_search_projects) %>
+    <% if all_projects %>
+      <%= l(:text_ai_search_projects_all, count: project_list.size) %>
+    <% else %>
+      <%= l(:text_ai_search_projects_selected, count: selected.count(&:present?)) %>
+    <% end %>
+  </summary>
+  <p>
+    <%= hidden_field_tag "settings[project_scope]", "selected", id: nil %>
     <label class="block">
-      <%= check_box_tag "settings[project_ids][]", project.id, selected.include?(project.id.to_s), id: nil %>
-      <%= project.name %>
+      <%= check_box_tag "settings[project_scope]", "all", all_projects, id: "ai-search-project-all" %>
+      <%= l(:label_ai_search_all) %>
     </label>
-  <% end %>
-  <em class="info">選んだプロジェクトで、チケットやWikiなどを見られる人にだけ、上のメニューに「AI検索」が出ます。</em>
-</p>
+    <em class="info"><%= l(:text_ai_search_projects_note) %></em>
+  </p>
+  <div id="ai-search-project-list">
+    <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
+    <% project_list.each do |project| %>
+      <label class="block">
+        <%= check_box_tag "settings[project_ids][]", project.id, all_projects || selected.include?(project.id.to_s), id: nil, class: "ai-search-project", disabled: all_projects %>
+        <%= project.name %>
+      </label>
+    <% end %>
+  </div>
+</details>
 <% vector = RedmineAiSearch::Vectors.status %>
 <p>
-  <label>ベクトル補助</label>
+  <label><%= l(:label_ai_search_vector) %></label>
   <%= hidden_field_tag "settings[vector_enabled]", "0", id: nil %>
   <label class="block">
     <%= check_box_tag "settings[vector_enabled]", "1", current["vector_enabled"].to_s != "0", id: nil %>
-    通常検索の後ろに、ベクトル検索の結果を足す
+    <%= l(:text_ai_search_vector_note) %>
   </label>
-  <em class="info">使えないときは、通常検索だけで続けます。モデルを変えたら、索引を作り直してください。</em>
+  <em class="info"><%= l(:text_ai_search_vector_help) %></em>
 </p>
 <p>
-  <label>ベクトルの作り方</label>
+  <label><%= l(:label_ai_search_vector_source) %></label>
   <%= select_tag "settings[vector_source]", options_for_select(
-        [["手元の multilingual-e5-small", "small"],
-         ["手元の multilingual-e5-base", "base"],
-         ["外の埋め込みAPI", "api"]], current["vector_source"].presence || "small"),
+        [[l(:label_ai_search_vector_small), "small"],
+         [l(:label_ai_search_vector_base), "base"],
+         [l(:label_ai_search_vector_api), "api"]], current["vector_source"].presence || "small"),
         id: "ai-search-vector-source" %>
-  <em class="info">small と base は手元のモデルです。base の方が大きく、メモリを多く使います。外のAPIは本文を送り、回数やトークンを使います。</em>
+  <em class="info"><%= l(:text_ai_search_vector_source_note) %></em>
 </p>
 <p>
-  <label>ベクトルの置き場所</label>
+  <label><%= l(:label_ai_search_vector_dir) %></label>
   <%= text_field_tag "settings[vector_dir]", current["vector_dir"].presence || RedmineAiSearch::Vectors::DIR, size: 60 %>
-  <em class="info">モデル、Python 環境、索引を置くフォルダです。外のAPIでも、索引はこのフォルダに置きます。</em>
+  <em class="info"><%= l(:text_ai_search_vector_dir_note) %></em>
 </p>
 <p class="ai-search-vector-api">
-  <label>埋め込みAPIのURL</label>
+  <label><%= l(:label_ai_search_vector_api_url) %></label>
   <%= text_field_tag "settings[vector_api_url]", current["vector_api_url"], size: 60 %>
-  <em class="info">空なら、上の API の URL を使います。キーも保存済みの APIキーを使います。</em>
+  <em class="info"><%= l(:text_ai_search_vector_api_url_note) %></em>
 </p>
 <p class="ai-search-vector-api">
-  <label>埋め込みのモデル名</label>
+  <label><%= l(:label_ai_search_vector_api_model) %></label>
   <%= text_field_tag "settings[vector_api_model]", current["vector_api_model"], size: 60 %>
-  <em class="info">例: multilingual-e5-large。名前に e5 を含むときは、query: と passage: を付けます。</em>
+  <em class="info"><%= l(:text_ai_search_vector_api_model_note) %></em>
+</p>
+<% build = RedmineAiSearch::VectorBuild.status %>
+<p>
+  <label><%= l(:label_ai_search_vector_status) %></label>
+  <% if vector[:ok] %>
+    <em class="info" id="ai-search-vector-status"><%= vector[:message] %></em>
+  <% else %>
+    <strong id="ai-search-vector-status"><%= vector[:message] %></strong>
+  <% end %>
 </p>
 <p>
-  <label>ベクトル補助の状態</label>
-  <% if vector[:ok] %>
-    <em class="info"><%= vector[:message] %> <%= vector[:model] %>、<%= vector[:chunks] %> 件。</em>
+  <label><%= l(:label_ai_search_rebuild) %></label>
+  <button type="button" id="ai-search-rebuild-vectors" <%= "disabled" if build[:running] %>><%= l(:label_ai_search_rebuild_button) %></button>
+  <em class="info" id="ai-search-rebuild-status"><%= build[:message].presence || l(:text_ai_search_rebuild_idle) %></em>
+  <% if (current["vector_source"].presence || "small") == "api" %>
+    <em class="info" id="ai-search-rebuild-api-note"><%= l(:text_ai_search_rebuild_api_note) %></em>
   <% else %>
-    <strong><%= vector[:message] %></strong>
+    <em class="info" id="ai-search-rebuild-api-note" style="display:none"><%= l(:text_ai_search_rebuild_api_note) %></em>
   <% end %>
-  <em class="info">索引は `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production` で作り直します。</em>
 </p>
 <%= javascript_tag do %>
 (function () {
   var source = document.getElementById("ai-search-vector-source");
+  var savedSource = <%= raw((current["vector_source"].presence || "small").to_json) %>;
   function updateVector() {
     var api = source && source.value === "api";
     document.querySelectorAll(".ai-search-vector-api").forEach(function (row) {
@@ -221,5 +254,78 @@
     source.addEventListener("change", updateVector);
     updateVector();
   }
+
+  var allProjects = document.getElementById("ai-search-project-all");
+  function updateProjects() {
+    var all = allProjects && allProjects.checked;
+    document.querySelectorAll(".ai-search-project").forEach(function (box) {
+      box.disabled = all;
+      if (all) box.checked = true;
+    });
+  }
+  if (allProjects) {
+    allProjects.addEventListener("change", updateProjects);
+    updateProjects();
+  }
+
+  var button = document.getElementById("ai-search-rebuild-vectors");
+  var rebuildStatus = document.getElementById("ai-search-rebuild-status");
+  var vectorStatus = document.getElementById("ai-search-vector-status");
+  var timer = null;
+  var rebuildLabels = {
+    saveFirst: <%= raw l(:text_ai_search_rebuild_save_first).to_json %>,
+    confirm: <%= raw l(:text_ai_search_rebuild_confirm).to_json %>,
+    starting: <%= raw l(:text_ai_search_rebuild_starting).to_json %>,
+    startFailed: <%= raw l(:error_ai_search_rebuild_start_failed).to_json %>
+  };
+  function showBuild(data) {
+    if (rebuildStatus && data.message) rebuildStatus.textContent = data.message;
+    if (button) button.disabled = !!data.running;
+    if (vectorStatus && data.vector) {
+      vectorStatus.textContent = data.vector.message;
+    }
+    if (data.running) {
+      if (!timer) timer = setInterval(pollBuild, 3000);
+    } else if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+  function pollBuild() {
+    fetch("<%= j ai_search_rebuild_vectors_status_path %>", {
+      headers: { "Accept": "application/json" }
+    }).then(function (response) {
+      return response.json();
+    }).then(showBuild).catch(function () {});
+  }
+  if (button) {
+    button.addEventListener("click", function () {
+      if (source && source.value !== savedSource) {
+        rebuildStatus.textContent = rebuildLabels.saveFirst;
+        return;
+      }
+      if (savedSource === "api" && !window.confirm(rebuildLabels.confirm)) return;
+      button.disabled = true;
+      rebuildStatus.textContent = rebuildLabels.starting;
+      fetch("<%= j ai_search_rebuild_vectors_path %>", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content
+        }
+      }).then(function (response) {
+        return response.json();
+      }).then(function (data) {
+        showBuild(data);
+        if (data.running) pollBuild();
+      }).catch(function () {
+        button.disabled = false;
+        rebuildStatus.textContent = rebuildLabels.startFailed;
+      });
+    });
+  }
+  <% if build[:running] %>
+  pollBuild();
+  <% end %>
 })();
 <% end %>

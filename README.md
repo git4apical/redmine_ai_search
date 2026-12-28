@@ -19,7 +19,8 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - Ruby 3.3
 - 追加の gem は不要
 - データベースの表は追加しない
-- 手元のベクトル検索を使うときは、設定したフォルダに multilingual-e5-small または multilingual-e5-base のモデル、Python 環境、索引を置く。初期のフォルダは `/opt/redmine-ai-search`。索引は `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production` で作り直す
+- 画面の文言は、ログイン中の人の Redmine の言語に合わせる。日本語と英語を用意している
+- 手元のベクトル検索を使うときは、設定したフォルダに multilingual-e5-small または multilingual-e5-base のモデル、Python 環境、索引を置く。初期のフォルダは `/opt/redmine-ai-search`。索引は設定画面の「索引を作り直す」、または `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production` で作り直す
 - 外の埋め込み API を使うときは、同じフォルダに索引を置く。本文の分割に Python は不要
 
 利用回数は Redmine の `files/redmine_ai_search_usage.json` に記録します。このファイルはリポジトリに含めません。API は回数を返さないので、プラグイン設定の「今月使った回数」で手作業でも直せます。1日か月のどちらかに制限があるときは、調べるボタンの右に「残 残り/いまの上限 回」を出します。残りが30回以下になると、その数字を赤くします。横の ⓘ にマウスを乗せると、1日の上限と月の上限が分かります。どちらも無制限なら出しません。
@@ -44,8 +45,8 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - API の URL。テストボタンで、画面の URL とキーで短い返事が返るか確かめられる。キー欄が空なら保存済みのキーを使う。テストは1回分の回数を使う
 - 1日に増える回数、月の上限（0 でその制限なし）、今月使った回数
 - 質問が処理される場所と、データの扱い（AI検索の画面に出す説明）
-- 検索するプロジェクト
-- ベクトル補助を使うか、作り方（手元の small / base、または外の埋め込み API）、置き場所。外の API では URL とモデル名。URL が空ならチャットと同じ URL と APIキーを使う。埋め込みの呼び出しは、チャットの利用回数に数えない
+- 検索するプロジェクト。すべて、または個別に選ぶ。一覧は畳める。すべてにすると、あとから増えたプロジェクトも検索する
+- ベクトル補助を使うか、作り方（手元の small / base、または外の埋め込み API）、置き場所。外の API では URL とモデル名。URL が空ならチャットと同じ URL と APIキーを使う。埋め込みの呼び出しは、チャットの利用回数に数えない。モデルを変えたら保存し、「索引を作り直す」で索引を作り直す。作り直しは裏で行い、作成中・完了・失敗を画面に出す。外の API のときはリクエスト数を使う
 
 APIキーは Redmine の設定として保存します。ソースには含めません。設定画面の入力欄には保存済みのキーを戻しません。欄を空のまま保存すると、今のキーを残します。キーを消すときは「保存済みのAPIキーを削除する」を使います。
 
@@ -71,16 +72,17 @@ The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https:/
 - Ruby 3.3
 - No extra gems
 - No extra database tables
-- For local vector assist, place the multilingual-e5-small or multilingual-e5-base model, a Python environment, and the index in the configured folder. The default folder is `/opt/redmine-ai-search`. Rebuild the index with `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production`
+- Screen text follows the signed-in user's Redmine language. Japanese and English are included
+- For local vector assist, place the multilingual-e5-small or multilingual-e5-base model, a Python environment, and the index in the configured folder. The default folder is `/opt/redmine-ai-search`. Rebuild the index with Rebuild the index on the settings page, or with `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production`
 - For an external embeddings API, store the index in the same folder. Python is not required to split the text
 
-Usage is recorded in Redmine's `files/redmine_ai_search_usage.json`. That file is not part of this repository. The API does not return the request count, so the plugin settings include 「今月使った回数」 for a manual correction. If a daily or monthly limit is set, the remaining count appears to the right of the search button as `残 remaining/current limit 回`. When 30 or fewer calls remain, that number turns red. Hovering the ⓘ beside it shows the daily limit and the monthly limit. If both limits are unlimited, the count is hidden.
+Usage is recorded in Redmine's `files/redmine_ai_search_usage.json`. That file is not part of this repository. The API does not return the request count, so the plugin settings include Calls used this month for a manual correction. If a daily or monthly limit is set, the remaining count appears to the right of the search button. In Japanese it is shown as `残 remaining/current limit 回`. In English it is shown as `remaining/current limit left`. When 30 or fewer calls remain, that number turns red. Hovering the ⓘ beside it shows the daily limit and the monthly limit. If both limits are unlimited, the count is hidden.
 
 ### Installation
 
 1. Copy this folder to Redmine's `plugins/redmine_ai_search`
 2. Restart Redmine
-3. Open Administration → Plugins → Redmine AI検索 and configure the plugin
+3. Open Administration → Plugins → Redmine AI Search and configure the plugin
 
 To remove the plugin, move its folder out of `plugins` and restart Redmine.
 
@@ -96,16 +98,16 @@ In the plugin settings, set:
 - API URL. The Test button checks whether a short reply comes back with the URL and key on the form. If the key field is empty, the saved key is used. A test uses one call from the allowance
 - Calls added per day, the monthly limit (`0` means that limit is off), and the calls used this month
 - Where the question is processed, and how the data is handled (shown on the AI search page)
-- Projects to search
-- Whether to use vector assist, how to build vectors (local small / base, or an external embeddings API), and the folder. For an external API, the URL and model name. If the URL is empty, the chat URL and API key are used. Embedding calls are not counted against the chat allowance
+- Projects to search. Choose all projects, or pick them one by one. The list can be folded. Choosing all also includes projects added later
+- Whether to use vector assist, how to build vectors (local small / base, or an external embeddings API), and the folder. For an external API, the URL and model name. If the URL is empty, the chat URL and API key are used. Embedding calls are not counted against the chat allowance. After changing the model, save and use Rebuild the index. The rebuild runs in the background and the page shows running, finished, or failed. An external API rebuild uses requests
 
-The API key is stored in Redmine settings and is not included in the source. The settings form does not put the saved key back into the field. Saving with the field left blank keeps the current key. To delete the key, use 「保存済みのAPIキーを削除する」.
+The API key is stored in Redmine settings and is not included in the source. The settings form does not put the saved key back into the field. Saving with the field left blank keeps the current key. To delete the key, use Delete the saved API key.
 
 The field is named `api_password` because Redmine masks parameter names that contain `password` in the logs.
 
-AI検索 appears only for signed-in users who can view issues, wiki pages, or the other search targets in a project selected in the settings. Issues and pages the user cannot view are left out of the results. Private notes are passed only to users who can see them. Vector assist uses the same visibility checks, and does not use private notes as search clues.
+AI search appears only for signed-in users who can view issues, wiki pages, or the other search targets in a project selected in the settings. Issues and pages the user cannot view are left out of the results. Private notes are passed only to users who can see them. Vector assist uses the same visibility checks, and does not use private notes as search clues.
 
-Opened from inside a project, the search stays in that project. Choosing 「全プロジェクト」 beside the question searches every enabled project whose search targets the user can view. Opened from outside a project, such as Home, the search starts across those projects.
+Opened from inside a project, the search stays in that project. Choosing All projects beside the question searches every enabled project whose search targets the user can view. Opened from outside a project, such as Home, the search starts across those projects.
 
 ---
 

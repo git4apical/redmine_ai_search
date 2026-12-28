@@ -6,7 +6,7 @@ class AiSearchController < ApplicationController
   menu_item :ai_search
   helper :ai_search
   before_action :require_login, :find_optional_ai_project, :require_target, only: [:index, :ask]
-  before_action :require_admin, only: [:test]
+  before_action :require_admin, only: [:test, :rebuild_vectors, :rebuild_vectors_status]
 
   def index
     @scope = default_scope
@@ -16,10 +16,10 @@ class AiSearchController < ApplicationController
 
   def ask
     question = params[:question].to_s.strip.first(MAX_QUESTION)
-    return render(json: { message: "質問を入力してください。" }, status: :unprocessable_entity) if question.empty?
+    return render(json: { message: l(:error_ai_search_question_blank) }, status: :unprocessable_entity) if question.empty?
 
     projects = RedmineAiSearch.projects_for(ask_scope, current_search_project, @allowed_projects)
-    return render(json: { message: "この範囲は検索できません。" }, status: :forbidden) if projects.empty?
+    return render(json: { message: l(:error_ai_search_scope) }, status: :forbidden) if projects.empty?
 
     result = RedmineAiSearch::Answerer.new(question, projects).call
     result[:pages] = result[:pages].map { |record| link(record) }
@@ -49,11 +49,20 @@ class AiSearchController < ApplicationController
     style = client.style == "responses" ? "Responses" : "Chat Completions"
     render json: {
       ok: reply.present?,
-      message: reply.present? ? "つながりました。呼び方は #{style} です。" : "返事が空でした。",
+      message: reply.present? ? l(:text_ai_search_test_ok, style: style) : l(:text_ai_search_test_empty),
       models: models.size
     }
   rescue RedmineAiSearch::Unavailable => e
     render json: { ok: false, message: e.message }, status: :unprocessable_entity
+  end
+
+  def rebuild_vectors
+    result = RedmineAiSearch::VectorBuild.start!
+    render json: result, status: result[:ok] ? :ok : :unprocessable_entity
+  end
+
+  def rebuild_vectors_status
+    render json: RedmineAiSearch::VectorBuild.status.merge(vector: RedmineAiSearch::Vectors.status)
   end
 
   private

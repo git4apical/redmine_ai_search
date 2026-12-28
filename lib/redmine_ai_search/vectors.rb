@@ -89,23 +89,24 @@ module RedmineAiSearch
     end
 
     def self.status
-      return { ok: false, message: "ベクトル補助は使わない設定です。" } unless enabled?
-      return { ok: false, message: "索引の置き場所がありません。" } unless File.directory?(dir)
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_disabled) } unless enabled?
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_rebuilding) } if VectorBuild.running?
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_dir_missing) } unless File.directory?(dir)
       return api_status unless local?
 
       local_status
     end
 
     def self.local_status
-      return { ok: false, message: "Python 環境がありません。" } unless python
-      return { ok: false, message: "検索用のプログラムがありません。" } unless File.readable?(SEARCH_SCRIPT)
-      return { ok: false, message: "モデルがありません。" } unless onnx_path && File.readable?(File.join(dir, "model", "onnx", "tokenizer.json"))
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_python_missing) } unless python
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_script_missing) } unless File.readable?(SEARCH_SCRIPT)
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_model_missing) } unless onnx_path && File.readable?(File.join(dir, "model", "onnx", "tokenizer.json"))
       return index_status
     end
 
     def self.api_status
       client = EmbeddingClient.new(settings)
-      return { ok: false, message: "埋め込み API の URL、キー、モデル名が足りません。" } unless client.ready?
+      return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_api_incomplete) } unless client.ready?
 
       index_status
     end
@@ -116,13 +117,13 @@ module RedmineAiSearch
       model = info["model"].to_s
       dim = info["dim"].to_i
       unless File.readable?(File.join(dir, "chunks.jsonl")) && File.readable?(File.join(dir, "vectors.f32")) && chunks.positive?
-        return { ok: false, message: "索引がありません。モデルを置いたあと、索引を作り直してください。" }
+        return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_index_missing) }
       end
       if model != model_name || (local? && dim != model_dim) || dim <= 0
-        return { ok: false, message: "索引のモデルが設定と違います。索引を作り直してください。" }
+        return { ok: false, message: RedmineAiSearch.t(:error_ai_search_vector_index_mismatch) }
       end
 
-      { ok: true, message: "使えます。", model: model, dim: dim, chunks: chunks }
+      { ok: true, message: RedmineAiSearch.t(:text_ai_search_vector_ready, model: model, chunks: chunks), model: model, dim: dim, chunks: chunks }
     end
 
     def initialize(question, projects)

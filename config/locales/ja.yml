@@ -1,0 +1,141 @@
+ja:
+  label_ai_search: AI検索
+  label_ai_search_question: 質問
+  label_ai_search_scope: 検索範囲
+  label_ai_search_all_projects: 全プロジェクト
+  label_ai_search_submit: 調べる
+  label_ai_search_remaining_prefix: 残
+  label_ai_search_remaining_suffix: 回
+  label_ai_search_api_key: APIキー
+  label_ai_search_word_model: 検索語を選ぶモデル
+  label_ai_search_answer_model: 回答するモデル
+  label_ai_search_word_prompt: 検索語を選ぶプロンプト
+  label_ai_search_answer_prompt: 回答するプロンプト
+  label_ai_search_word_timeout: 検索語を待つ秒数
+  label_ai_search_answer_timeout: 回答を待つ秒数
+  label_ai_search_text_budget: AIに渡す本文の上限（文字）
+  label_ai_search_api_url: APIのURL
+  label_ai_search_test: テスト
+  label_ai_search_daily_calls: 1日に増える回数
+  label_ai_search_monthly_calls: 月の上限（回数）
+  label_ai_search_used_calls: 今月使った回数
+  label_ai_search_notice_place: 質問が処理される場所
+  label_ai_search_notice_data: 質問のデータの扱い
+  label_ai_search_projects: 検索するプロジェクト
+  label_ai_search_all: すべて
+  label_ai_search_vector: ベクトル補助
+  label_ai_search_vector_source: ベクトルの作り方
+  label_ai_search_vector_dir: ベクトルの置き場所
+  label_ai_search_vector_api_url: 埋め込みAPIのURL
+  label_ai_search_vector_api_model: 埋め込みのモデル名
+  label_ai_search_vector_status: ベクトル補助の状態
+  label_ai_search_rebuild: 索引の作り直し
+  label_ai_search_rebuild_button: 索引を作り直す
+  label_ai_search_reset_prompt: 初期設定に戻す
+  label_ai_search_clear_api_key: 保存済みのAPIキーを削除する
+  label_ai_search_notice_place_none: 表示しない
+  label_ai_search_notice_place_internal: 社内
+  label_ai_search_notice_place_domestic: 国内
+  label_ai_search_notice_place_overseas: 海外
+  label_ai_search_notice_place_unknown: 不明
+  label_ai_search_notice_data_not_stored: 保存されない・学習されない
+  label_ai_search_notice_data_stored: 保存される・学習されない
+  label_ai_search_notice_data_trained: 学習されることがある・不明
+  label_ai_search_vector_small: 手元の multilingual-e5-small
+  label_ai_search_vector_base: 手元の multilingual-e5-base
+  label_ai_search_vector_api: 外の埋め込みAPI
+
+  text_ai_search_placeholder: 例：修理を頼むときの手順は？
+  text_ai_search_quotes: 根拠（原文）
+  text_ai_search_source: 出典：
+  text_ai_search_found: 見つかった項目
+  text_ai_search_found_unanswered: 近い言葉が見つかった項目（答えはない可能性があります）
+  text_ai_search_disclaimer: AIの回答は間違うことがあります。大事なことは元のチケットやページで確かめてください。
+  text_ai_search_searching: 調べています…
+  text_ai_search_searching_long: 時間がかかっています。もう少しお待ちください（1分ほどかかることがあります）…
+  text_ai_search_failed: うまく調べられませんでした。ページを再読み込みして、もう一度お試しください。
+  text_ai_search_api_key_saved: APIキーは保存済みです。変えるときだけ入力してください。
+  text_ai_search_word_model_note: 速いモデルが向いています。
+  text_ai_search_models_unavailable: モデルの一覧を取得できませんでした。APIキーを保存すると一覧から選べます。
+  text_ai_search_model_missing: "%{model} は一覧にありません。提供が終わった可能性があります。"
+  text_ai_search_word_prompt_note: 初期の文は英語です。空にして保存しても、初期の文に戻します。
+  text_ai_search_answer_prompt_note: 初期の文は英語で、資料が別の言語でも質問と同じ言語で答えるよう指示します。空にして保存しても、初期の文に戻します。
+  text_ai_search_word_timeout_note: 過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、質問文の言葉だけで探します。
+  text_ai_search_answer_timeout_note: 過ぎたら打ち切り、1回だけ仕切り直します。それも過ぎたら、検索結果だけを表示します。
+  text_ai_search_text_budget_note: 減らすと速く安くなりますが、答えを見落としやすくなります。
+  text_ai_search_test_note: 画面のURLで、短い返事が返るか確かめます。キー欄が空なら保存済みのキーを使います。1回分の回数を使います。
+  text_ai_search_testing: 確かめています…
+  text_ai_search_test_failed: 確かめられませんでした。
+  text_ai_search_daily_calls_note: 0にすると1日ごとの制限をしません。1つの質問でAIを2〜3回呼びます。何も見つからないときは、検索語の選び直しでもう1回呼ぶことがあります。余りは月内で繰り越します。
+  text_ai_search_monthly_calls_note: 0にすると月の上限をなくします。さくらの無料枠は月3000回です。
+  text_ai_search_used_calls_note: APIは回数を返さないので、こちらで数えています。提供元の画面と違うときは、この数を直して保存します。
+  text_ai_search_notice_place_note: AI検索の画面に出す説明です。APIのURLを変えたら、合うものに変えてください。
+  text_ai_search_notice_preview: 画面に出る文：
+  text_ai_search_notice_place_none: ""
+  text_ai_search_notice_place_internal: 質問は社内のAIで処理され、外部には送られません。
+  text_ai_search_notice_place_domestic: 質問は国内のAIサービスで処理されます。
+  text_ai_search_notice_place_overseas: 質問は海外のAIサービスで処理されます。
+  text_ai_search_notice_place_unknown: 質問は社外のAIサービスで処理されます。
+  text_ai_search_notice_data_not_stored: AIの提供元で保存されたり、学習に使われたりすることはありません。
+  text_ai_search_notice_data_stored: AIの提供元に一定期間保存されますが、学習には使われません。個人名は書かないでください。
+  text_ai_search_notice_data_trained: AIの学習に使われる可能性があります。個人名や社外秘の内容は書かないでください。
+  text_ai_search_warning_internal: APIのURLが社内のサーバになっているか確かめてください。
+  text_ai_search_warning_trained: チケットやWikiの本文も送られます。規程などの検索には使わないことをおすすめします。
+  text_ai_search_projects_all: （すべて、%{count}件）
+  text_ai_search_projects_selected: （%{count}件）
+  text_ai_search_projects_note: すべてにすると、あとから増えたプロジェクトも検索します。選んだプロジェクトで、チケットやWikiなどを見られる人にだけ、上のメニューに「AI検索」が出ます。
+  text_ai_search_vector_note: 通常検索の後ろに、ベクトル検索の結果を足す
+  text_ai_search_vector_help: 使えないときは、通常検索だけで続けます。モデルを変えたら、保存してから索引を作り直してください。
+  text_ai_search_vector_source_note: small と base は手元のモデルです。base の方が大きく、メモリを多く使います。外のAPIは本文を送り、回数やトークンを使います。
+  text_ai_search_vector_dir_note: モデル、Python 環境、索引を置くフォルダです。外のAPIでも、索引はこのフォルダに置きます。
+  text_ai_search_vector_api_url_note: 空なら、上の API の URL を使います。キーも保存済みの APIキーを使います。
+  text_ai_search_vector_api_model_note: "例: multilingual-e5-large。名前に e5 を含むときは、query: と passage: を付けます。"
+  text_ai_search_vector_ready: 使えます。 %{model}、%{chunks} 件。
+  text_ai_search_rebuild_idle: 保存済みの設定で作り直します。作り直しのあいだ、ベクトル補助は使いません。
+  text_ai_search_rebuild_api_note: 外の埋め込みAPIを呼び、リクエスト数を使います。
+  text_ai_search_rebuild_save_first: 作り方を変えたので、先に保存してください。
+  text_ai_search_rebuild_confirm: 外の埋め込みAPIを呼び、リクエスト数を使います。索引を作り直しますか？
+  text_ai_search_rebuild_starting: 索引の作り直しを始めています…
+  text_ai_search_rebuild_running: 索引を作り直しています。
+  text_ai_search_rebuild_started: 索引の作り直しを始めました。
+  text_ai_search_rebuild_done: 索引を作り直しました。%{chunks} 件。
+  text_ai_search_limit_daily_none: 1日の上限はありません。
+  text_ai_search_limit_daily: 1日の上限は%{count}回です。余りは月内で繰り越します。
+  text_ai_search_limit_monthly_none: 月の上限はありません。
+  text_ai_search_limit_monthly: 月の上限は%{count}回です。
+  text_ai_search_busy: ほかの人が利用中です。少し待ってからお試しください。
+  text_ai_search_not_found: 関係する情報が見つかりませんでした。言葉を変えてお試しください。
+  text_ai_search_list_only: 検索で見つかった項目だけを表示します。
+  text_ai_search_unanswered: 見つかった項目の中に、答えは書かれていないようです。
+  text_ai_search_quotes_unverified: 回答の根拠を原文で確認できませんでした。下の項目を直接確かめてください。
+  text_ai_search_test_ok: つながりました。呼び方は %{style} です。
+  text_ai_search_test_empty: 返事が空でした。
+
+  error_ai_search_question_blank: 質問を入力してください。
+  error_ai_search_scope: この範囲は検索できません。
+  error_ai_search_no_api_key: AIのAPIキーが設定されていません。
+  error_ai_search_timeout: AIから時間内に回答がありませんでした。
+  error_ai_search_rate_limited: AIが混み合っています。数分後にもう一度お試しください。
+  error_ai_search_api: AIがエラーを返しました（%{code}）。
+  error_ai_search_malformed: AIの回答を読み取れませんでした。
+  error_ai_search_monthly_exhausted: 今月のAIの利用回数の上限に達しました。来月また使えます。
+  error_ai_search_daily_exhausted: AIの利用回数の上限に達しました。明日また使えます。
+  error_ai_search_vector_disabled: ベクトル補助は使わない設定です。
+  error_ai_search_vector_rebuilding: 索引を作り直しています。
+  error_ai_search_vector_dir_missing: 索引の置き場所がありません。
+  error_ai_search_vector_python_missing: Python 環境がありません。
+  error_ai_search_vector_script_missing: 検索用のプログラムがありません。
+  error_ai_search_vector_model_missing: モデルがありません。
+  error_ai_search_vector_api_incomplete: 埋め込み API の URL、キー、モデル名が足りません。
+  error_ai_search_vector_index_missing: 索引がありません。モデルを置いたあと、索引を作り直してください。
+  error_ai_search_vector_index_mismatch: 索引のモデルが設定と違います。索引を作り直してください。
+  error_ai_search_embedding_incomplete: 埋め込みAPIの設定が足りません。
+  error_ai_search_embedding_api: 埋め込みAPIがエラーを返しました（%{code}）。
+  error_ai_search_embedding_malformed: 埋め込みAPIの返事が足りません。
+  error_ai_search_embedding_timeout: 埋め込みAPIから時間内に返事がありませんでした。
+  error_ai_search_rebuild_dir: 索引の置き場所を作れません。
+  error_ai_search_rebuild_memory: メモリが足りないので、作り直しを始めません。
+  error_ai_search_rebuild_running: すでに索引を作り直しています。
+  error_ai_search_rebuild_start_failed: 索引の作り直しを始められませんでした。
+  error_ai_search_rebuild_failed: 索引の作り直しに失敗しました。
+  error_ai_search_rebuild_stopped: 索引の作り直しが途中で止まりました。

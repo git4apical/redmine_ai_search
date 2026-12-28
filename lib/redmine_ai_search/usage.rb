@@ -49,15 +49,15 @@ module RedmineAiSearch
     end
 
     def limit_hint
-      daily = @daily.zero? ? "1日の上限はありません。" : "1日の上限は#{@daily}回です。余りは月内で繰り越します。"
-      monthly = @monthly_limit.zero? ? "月の上限はありません。" : "月の上限は#{@monthly_limit}回です。"
-      "#{daily}#{monthly}"
+      daily = @daily.zero? ? RedmineAiSearch.t(:text_ai_search_limit_daily_none) : RedmineAiSearch.t(:text_ai_search_limit_daily, count: @daily)
+      monthly = @monthly_limit.zero? ? RedmineAiSearch.t(:text_ai_search_limit_monthly_none) : RedmineAiSearch.t(:text_ai_search_limit_monthly, count: @monthly_limit)
+      "#{daily} #{monthly}"
     end
 
     def take!
       update do |used|
-        raise Exhausted, "今月のAIの利用回数の上限に達しました。来月また使えます。" if used >= @monthly
-        raise Exhausted, "AIの利用回数の上限に達しました。明日また使えます。" if used >= @so_far
+        raise Exhausted, RedmineAiSearch.t(:error_ai_search_monthly_exhausted) if used >= @monthly
+        raise Exhausted, RedmineAiSearch.t(:error_ai_search_daily_exhausted) if used >= @so_far
 
         used + 1
       end

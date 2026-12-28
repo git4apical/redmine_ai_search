@@ -1,0 +1,141 @@
+en:
+  label_ai_search: AI search
+  label_ai_search_question: Question
+  label_ai_search_scope: Search scope
+  label_ai_search_all_projects: All projects
+  label_ai_search_submit: Search
+  label_ai_search_remaining_prefix: ""
+  label_ai_search_remaining_suffix: left
+  label_ai_search_api_key: API key
+  label_ai_search_word_model: Model for choosing search terms
+  label_ai_search_answer_model: Model for answering
+  label_ai_search_word_prompt: Prompt for choosing search terms
+  label_ai_search_answer_prompt: Prompt for answering
+  label_ai_search_word_timeout: Seconds to wait for search terms
+  label_ai_search_answer_timeout: Seconds to wait for an answer
+  label_ai_search_text_budget: Maximum source text sent to the AI (characters)
+  label_ai_search_api_url: API URL
+  label_ai_search_test: Test
+  label_ai_search_daily_calls: Calls added per day
+  label_ai_search_monthly_calls: Monthly limit (calls)
+  label_ai_search_used_calls: Calls used this month
+  label_ai_search_notice_place: Where the question is processed
+  label_ai_search_notice_data: How the question data is handled
+  label_ai_search_projects: Projects to search
+  label_ai_search_all: All
+  label_ai_search_vector: Vector assist
+  label_ai_search_vector_source: How vectors are built
+  label_ai_search_vector_dir: Vector folder
+  label_ai_search_vector_api_url: Embeddings API URL
+  label_ai_search_vector_api_model: Embeddings model name
+  label_ai_search_vector_status: Vector assist status
+  label_ai_search_rebuild: Rebuild the index
+  label_ai_search_rebuild_button: Rebuild the index
+  label_ai_search_reset_prompt: Restore default
+  label_ai_search_clear_api_key: Delete the saved API key
+  label_ai_search_notice_place_none: Do not show
+  label_ai_search_notice_place_internal: Internal
+  label_ai_search_notice_place_domestic: Domestic
+  label_ai_search_notice_place_overseas: Overseas
+  label_ai_search_notice_place_unknown: Unknown
+  label_ai_search_notice_data_not_stored: Not stored or used for training
+  label_ai_search_notice_data_stored: Stored, not used for training
+  label_ai_search_notice_data_trained: May be used for training, or unknown
+  label_ai_search_vector_small: Local multilingual-e5-small
+  label_ai_search_vector_base: Local multilingual-e5-base
+  label_ai_search_vector_api: External embeddings API
+
+  text_ai_search_placeholder: "Example: How do I request a repair?"
+  text_ai_search_quotes: Evidence (original text)
+  text_ai_search_source: "Source: "
+  text_ai_search_found: Found items
+  text_ai_search_found_unanswered: Items found with similar words (they may not contain the answer)
+  text_ai_search_disclaimer: AI answers can be wrong. Check important points on the original issue or page.
+  text_ai_search_searching: Searching…
+  text_ai_search_searching_long: This is taking a while. Please wait a little longer (it can take about a minute)…
+  text_ai_search_failed: The search could not be completed. Reload the page and try again.
+  text_ai_search_api_key_saved: An API key is already saved. Enter a new one only to change it.
+  text_ai_search_word_model_note: A fast model works well here.
+  text_ai_search_models_unavailable: The model list could not be loaded. Save an API key to choose from the list.
+  text_ai_search_model_missing: "%{model} is not in the list. It may no longer be offered."
+  text_ai_search_word_prompt_note: The default text is English. Saving the field empty restores the default text.
+  text_ai_search_answer_prompt_note: The default text is English and asks for the same language as the question, even when the materials are in another language. Saving the field empty restores the default text.
+  text_ai_search_word_timeout_note: When the time is up, the plugin stops and retries once. If that also times out, it searches with the words in the question only.
+  text_ai_search_answer_timeout_note: When the time is up, the plugin stops and retries once. If that also times out, it shows only the search results.
+  text_ai_search_text_budget_note: A smaller limit is faster and cheaper, but more likely to miss the answer.
+  text_ai_search_test_note: Checks whether a short reply comes back with the URL on this form. If the key field is empty, the saved key is used. A test uses one call from the allowance.
+  text_ai_search_testing: Checking…
+  text_ai_search_test_failed: The check could not be completed.
+  text_ai_search_daily_calls_note: 0 turns off the daily limit. One question calls the AI 2 or 3 times. If nothing is found, choosing search terms again may use one more call. Unused daily calls carry over within the month.
+  text_ai_search_monthly_calls_note: 0 removes the monthly limit. Sakura's free allowance is 3000 calls a month.
+  text_ai_search_used_calls_note: The API does not return the count, so the plugin counts it here. If this differs from the provider's screen, correct the number and save.
+  text_ai_search_notice_place_note: This text is shown on the AI search page. Change it to match the API URL.
+  text_ai_search_notice_preview: "Text shown on the page: "
+  text_ai_search_notice_place_none: ""
+  text_ai_search_notice_place_internal: The question is processed by an internal AI and is not sent outside.
+  text_ai_search_notice_place_domestic: The question is processed by a domestic AI service.
+  text_ai_search_notice_place_overseas: The question is processed by an overseas AI service.
+  text_ai_search_notice_place_unknown: The question is processed by an external AI service.
+  text_ai_search_notice_data_not_stored: The AI provider does not store the data or use it for training.
+  text_ai_search_notice_data_stored: The AI provider stores the data for a limited time, but does not use it for training. Do not enter personal names.
+  text_ai_search_notice_data_trained: The data may be used to train the AI. Do not enter personal names or confidential information.
+  text_ai_search_warning_internal: Check that the API URL points to an internal server.
+  text_ai_search_warning_trained: Issue and wiki text is also sent. This is not recommended for searching regulations and similar documents.
+  text_ai_search_projects_all: "(all, %{count})"
+  text_ai_search_projects_selected: "(%{count})"
+  text_ai_search_projects_note: Choosing all also searches projects added later. AI search appears in the top menu only for users who can view issues, wiki pages, or the other search targets in a selected project.
+  text_ai_search_vector_note: Add vector search results after keyword search
+  text_ai_search_vector_help: If vector assist cannot be used, keyword search continues alone. After changing the model, save and then rebuild the index.
+  text_ai_search_vector_source_note: small and base are local models. base is larger and uses more memory. An external API sends the text and uses requests or tokens.
+  text_ai_search_vector_dir_note: Folder for the model, Python environment, and index. An external API also stores the index in this folder.
+  text_ai_search_vector_api_url_note: If empty, the API URL above is used. The saved API key is used as well.
+  text_ai_search_vector_api_model_note: "Example: multilingual-e5-large. If the name contains e5, query: and passage: are added."
+  text_ai_search_vector_ready: "Ready. %{model}, %{chunks} chunks."
+  text_ai_search_rebuild_idle: Rebuilds with the saved settings. Vector assist is unused while the rebuild runs.
+  text_ai_search_rebuild_api_note: This calls the external embeddings API and uses requests.
+  text_ai_search_rebuild_save_first: The vector source changed. Save first.
+  text_ai_search_rebuild_confirm: This calls the external embeddings API and uses requests. Rebuild the index?
+  text_ai_search_rebuild_starting: Starting the index rebuild…
+  text_ai_search_rebuild_running: Rebuilding the index.
+  text_ai_search_rebuild_started: The index rebuild has started.
+  text_ai_search_rebuild_done: The index was rebuilt. %{chunks} chunks.
+  text_ai_search_limit_daily_none: There is no daily limit.
+  text_ai_search_limit_daily: The daily limit is %{count}. Unused calls carry over within the month.
+  text_ai_search_limit_monthly_none: There is no monthly limit.
+  text_ai_search_limit_monthly: The monthly limit is %{count}.
+  text_ai_search_busy: Someone else is using search. Please wait a moment and try again.
+  text_ai_search_not_found: No related information was found. Try different words.
+  text_ai_search_list_only: Only the items found by search are shown.
+  text_ai_search_unanswered: The found items do not seem to contain the answer.
+  text_ai_search_quotes_unverified: The evidence for the answer could not be confirmed in the original text. Check the items below directly.
+  text_ai_search_test_ok: Connected. The call style is %{style}.
+  text_ai_search_test_empty: The reply was empty.
+
+  error_ai_search_question_blank: Enter a question.
+  error_ai_search_scope: This scope cannot be searched.
+  error_ai_search_no_api_key: The AI API key is not set.
+  error_ai_search_timeout: The AI did not answer in time.
+  error_ai_search_rate_limited: The AI is busy. Please try again in a few minutes.
+  error_ai_search_api: The AI returned an error (%{code}).
+  error_ai_search_malformed: The AI reply could not be read.
+  error_ai_search_monthly_exhausted: The monthly AI call limit has been reached. You can use it again next month.
+  error_ai_search_daily_exhausted: The AI call limit has been reached. You can use it again tomorrow.
+  error_ai_search_vector_disabled: Vector assist is turned off.
+  error_ai_search_vector_rebuilding: The index is being rebuilt.
+  error_ai_search_vector_dir_missing: The index folder is missing.
+  error_ai_search_vector_python_missing: The Python environment is missing.
+  error_ai_search_vector_script_missing: The search program is missing.
+  error_ai_search_vector_model_missing: The model is missing.
+  error_ai_search_vector_api_incomplete: The embeddings API URL, key, or model name is missing.
+  error_ai_search_vector_index_missing: The index is missing. Place the model, then rebuild the index.
+  error_ai_search_vector_index_mismatch: The index model does not match the settings. Rebuild the index.
+  error_ai_search_embedding_incomplete: The embeddings API settings are incomplete.
+  error_ai_search_embedding_api: The embeddings API returned an error (%{code}).
+  error_ai_search_embedding_malformed: The embeddings API reply was incomplete.
+  error_ai_search_embedding_timeout: The embeddings API did not reply in time.
+  error_ai_search_rebuild_dir: The index folder cannot be created.
+  error_ai_search_rebuild_memory: Not enough memory to start the rebuild.
+  error_ai_search_rebuild_running: The index is already being rebuilt.
+  error_ai_search_rebuild_start_failed: The index rebuild could not be started.
+  error_ai_search_rebuild_failed: The index rebuild failed.
+  error_ai_search_rebuild_stopped: The index rebuild stopped before it finished.

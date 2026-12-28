@@ -5,11 +5,11 @@
 require_relative "lib/redmine_ai_search"
 
 Redmine::Plugin.register :redmine_ai_search do
-  name "Redmine AI検索"
+  name "Redmine AI Search"
   author "Shinsuke Kawano"
   author_url "https://github.com/git4apical"
-  description "チケットやWikiなどを検索し、見つかった本文だけを根拠にAIが答える。"
-  version "0.3.14"
+  description "Searches issues, wiki pages, and similar records, then answers from the found text only."
+  version "0.3.17"
   requires_redmine version_or_higher: "6.0.0"
 
   # APIキーの項目名に password を含めるのは、Redmine が操作ログで自動的に伏せる名前だから。
@@ -24,6 +24,7 @@ Redmine::Plugin.register :redmine_ai_search do
     "answer_timeout" => "30",
     "text_budget" => "20000",
     "api_password" => "",
+    "project_scope" => "selected",
     "project_ids" => [],
     "daily_calls" => "100",
     "monthly_calls" => "3000",
@@ -37,7 +38,7 @@ Redmine::Plugin.register :redmine_ai_search do
   }
 
   menu :top_menu, :ai_search, :ai_search_menu_url,
-       caption: "AI検索", if: proc { RedmineAiSearch.projects.any? }
+       caption: :label_ai_search, if: proc { RedmineAiSearch.projects.any? }
 end
 
 # 設定の保存口は、プラグイン登録のあとで用意される。

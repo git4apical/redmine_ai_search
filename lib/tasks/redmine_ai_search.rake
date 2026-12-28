@@ -5,6 +5,8 @@ require "fileutils"
 namespace :redmine_ai_search do
   desc "Rebuild the vector index used as auxiliary search"
   task build_vectors: :environment do
+    RedmineAiSearch::VectorBuild.mark_running!
+    begin
     abort "vector assist is disabled" unless RedmineAiSearch::Vectors.enabled?
 
     dir = RedmineAiSearch::Vectors.dir
@@ -17,7 +19,7 @@ namespace :redmine_ai_search do
     User.current = User.admin.active.first
     abort "admin user is missing" unless User.current
 
-    ids = Array(RedmineAiSearch.settings["project_ids"]).reject(&:blank?).map(&:to_i)
+    ids = RedmineAiSearch.configured_project_ids
     projects = Project.active.where(id: ids).to_a
     abort "no projects" if projects.empty?
 
@@ -123,6 +125,15 @@ namespace :redmine_ai_search do
     else
       write_chunks(dir)
       build_api_vectors(dir)
+    end
+    chunks = RedmineAiSearch::Vectors.index["chunks"].to_i
+    RedmineAiSearch::VectorBuild.mark_done!(chunks)
+    rescue SystemExit => e
+      RedmineAiSearch::VectorBuild.mark_failed!(e.message)
+      raise
+    rescue StandardError => e
+      RedmineAiSearch::VectorBuild.mark_failed!(e.message)
+      raise
     end
   end
 end

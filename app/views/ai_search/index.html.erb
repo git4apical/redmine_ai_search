@@ -1,8 +1,10 @@
-<% html_title "AI検索" %>
+<% html_title l(:label_ai_search) %>
 <% current_searchable = current_search_project_for_view %>
 <% ask_path = @project ? project_ai_search_ask_path(@project) : ai_search_ask_path %>
 <% notice = RedmineAiSearch.notice(RedmineAiSearch.settings) %>
-<h2>AI検索</h2>
+<% remaining_prefix = l(:label_ai_search_remaining_prefix) %>
+<% remaining_suffix = l(:label_ai_search_remaining_suffix) %>
+<h2><%= l(:label_ai_search) %></h2>
 <% if notice.present? %>
   <p class="ai-search-note"><%= notice %></p>
 <% end %>
@@ -11,17 +13,17 @@
   <div class="box">
     <p>
       <input type="text" id="ai-search-question" size="60" maxlength="<%= AiSearchController::MAX_QUESTION %>"
-             autocomplete="off" autofocus aria-label="質問" placeholder="例：修理を頼むときの手順は？">
+             autocomplete="off" autofocus aria-label="<%= l(:label_ai_search_question) %>" placeholder="<%= l(:text_ai_search_placeholder) %>">
       <% if current_searchable && @allowed_projects.size > 1 %>
-        <%= select_tag "scope", options_for_select([["全プロジェクト", "all"], [current_searchable.name, ""]], @scope),
-                       id: "ai-search-scope", aria: { label: "検索範囲" } %>
+        <%= select_tag "scope", options_for_select([[l(:label_ai_search_all_projects), "all"], [current_searchable.name, ""]], @scope),
+                       id: "ai-search-scope", aria: { label: l(:label_ai_search_scope) } %>
       <% end %>
     </p>
   </div>
   <p>
-    <input type="submit" id="ai-search-submit" value="調べる">
+    <input type="submit" id="ai-search-submit" value="<%= l(:label_ai_search_submit) %>">
     <% if @usage %>
-      <span id="ai-search-remaining" class="ai-search-remaining">残 <span id="ai-search-remaining-count" class="<%= "ai-search-remaining-low" if @usage[:remaining] <= 30 %>"><%= @usage[:remaining] %></span><span id="ai-search-remaining-limit">/<%= @usage[:limit] %> 回</span></span>
+      <span id="ai-search-remaining" class="ai-search-remaining"><% if remaining_prefix.present? %><%= remaining_prefix %> <% end %><span id="ai-search-remaining-count" class="<%= "ai-search-remaining-low" if @usage[:remaining] <= 30 %>"><%= @usage[:remaining] %></span><span id="ai-search-remaining-limit">/<%= @usage[:limit] %><% if remaining_suffix.present? %> <%= remaining_suffix %><% end %></span></span>
       <span class="ai-search-remaining-help" title="<%= @usage[:hint] %>" aria-label="<%= @usage[:hint] %>">ⓘ</span>
     <% end %>
   </p>
@@ -48,8 +50,19 @@
   var remaining = document.getElementById("ai-search-remaining");
   var remainingCount = document.getElementById("ai-search-remaining-count");
   var remainingLimit = document.getElementById("ai-search-remaining-limit");
+  var remainingSuffix = <%= raw remaining_suffix.to_json %>;
   var box = document.getElementById("ai-search-result");
   var defaultScope = <%= raw @scope.to_json %>;
+  var labels = {
+    quotes: <%= raw l(:text_ai_search_quotes).to_json %>,
+    source: <%= raw l(:text_ai_search_source).to_json %>,
+    found: <%= raw l(:text_ai_search_found).to_json %>,
+    foundUnanswered: <%= raw l(:text_ai_search_found_unanswered).to_json %>,
+    disclaimer: <%= raw l(:text_ai_search_disclaimer).to_json %>,
+    searching: <%= raw l(:text_ai_search_searching).to_json %>,
+    searchingLong: <%= raw l(:text_ai_search_searching_long).to_json %>,
+    failed: <%= raw l(:text_ai_search_failed).to_json %>
+  };
 
   function currentScope() {
     return scope ? scope.value : defaultScope;
@@ -74,18 +87,18 @@
     if (data.answer) add(box, "p", data.answer, "answer");
     if (data.message) add(box, "p", data.message, data.answer ? "warning" : "");
     if (data.quotes && data.quotes.length) {
-      add(box, "h3", "根拠（原文）");
+      add(box, "h3", labels.quotes);
       data.quotes.forEach(function (quote) {
         add(box, "blockquote", quote.text);
-        addLink(add(box, "p", "出典："), quote);
+        addLink(add(box, "p", labels.source), quote);
       });
     }
     if (data.pages && data.pages.length) {
-      add(box, "h3", data.unanswered ? "近い言葉が見つかった項目（答えはない可能性があります）" : "見つかった項目");
+      add(box, "h3", data.unanswered ? labels.foundUnanswered : labels.found);
       var list = add(box, "ul");
       data.pages.forEach(function (page) { addLink(add(list, "li"), page); });
     }
-    if (data.answer) add(box, "p", "AIの回答は間違うことがあります。大事なことは元のチケットやページで確かめてください。", "ai-search-note");
+    if (data.answer) add(box, "p", labels.disclaimer, "ai-search-note");
   }
 
   form.addEventListener("submit", function (event) {
@@ -94,9 +107,9 @@
     if (!question || button.disabled) return;
     button.disabled = true;
     box.textContent = "";
-    var status = add(box, "p", "調べています…");
+    var status = add(box, "p", labels.searching);
     var timer = setTimeout(function () {
-      status.textContent = "時間がかかっています。もう少しお待ちください（1分ほどかかることがあります）…";
+      status.textContent = labels.searchingLong;
     }, 8000);
     fetch("<%= j ask_path %>", {
       method: "POST",
@@ -112,11 +125,11 @@
       if (remainingCount && remainingLimit && typeof data.remaining === "number" && typeof data.limit === "number") {
         remainingCount.textContent = data.remaining;
         remainingCount.classList.toggle("ai-search-remaining-low", data.remaining <= 30);
-        remainingLimit.textContent = "/" + data.limit + " 回";
+        remainingLimit.textContent = "/" + data.limit + (remainingSuffix ? " " + remainingSuffix : "");
       }
       show(data);
     }).catch(function () {
-      show({ message: "うまく調べられませんでした。ページを再読み込みして、もう一度お試しください。" });
+      show({ message: labels.failed });
     }).finally(function () { clearTimeout(timer); button.disabled = false; });
   });
 })();

@@ -20,7 +20,7 @@ module RedmineAiSearch
     # timeout 秒で返事がなければ打ち切る。
     # Chat Completions の受け口がなければ、Responses を試す。
     def ask(system, user, model:, timeout:, options: {})
-      raise Unusable, "AIのAPIキーが設定されていません。" if @key.empty?
+      raise Unusable, RedmineAiSearch.t(:error_ai_search_no_api_key) if @key.empty?
 
       @usage.take!
       started = Time.now
@@ -43,7 +43,7 @@ module RedmineAiSearch
       reply_text(body).sub(%r{\A.*</think>}m, "")
     rescue *NETWORK_ERRORS => e
       Rails.logger.warn("[redmine_ai_search] #{model} #{e.class}: #{e.message}")
-      raise Unavailable, "AIから時間内に回答がありませんでした。"
+      raise Unavailable, RedmineAiSearch.t(:error_ai_search_timeout)
     end
 
     # 文章を作るモデルの名前。取得できなければ空。
@@ -121,10 +121,10 @@ module RedmineAiSearch
     def error_for(response)
       if response.code == "429"
         wait = response["Retry-After"].to_i
-        return RateLimited.new("AIが混み合っています。数分後にもう一度お試しください。", wait.positive? ? [wait, 10].min : 5)
+        return RateLimited.new(RedmineAiSearch.t(:error_ai_search_rate_limited), wait.positive? ? [wait, 10].min : 5)
       end
 
-      (response.code.start_with?("4") ? Unusable : Unavailable).new("AIがエラーを返しました（#{response.code}）。")
+      (response.code.start_with?("4") ? Unusable : Unavailable).new(RedmineAiSearch.t(:error_ai_search_api, code: response.code))
     end
 
     def send_request(request, timeout)
