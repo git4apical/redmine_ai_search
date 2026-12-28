@@ -160,33 +160,38 @@
   });
 })();
 <% end %>
-<details class="ai-search-projects">
-  <summary>
-    <%= l(:label_ai_search_projects) %>
-    <% if all_projects %>
-      <%= l(:text_ai_search_projects_all, count: project_list.size) %>
-    <% else %>
-      <%= l(:text_ai_search_projects_selected, count: selected.count(&:present?)) %>
-    <% end %>
-  </summary>
-  <p>
+<p class="ai-search-projects">
+  <label><%= l(:label_ai_search_projects) %></label>
+  <details>
+    <summary>
+      <% if all_projects %>
+        <%= l(:label_ai_search_all) %><%= l(:text_ai_search_projects_all, count: project_list.size) %>
+      <% else %>
+        <%= l(:text_ai_search_projects_selected, count: selected.count(&:present?)) %>
+      <% end %>
+    </summary>
     <%= hidden_field_tag "settings[project_scope]", "selected", id: nil %>
     <label class="block">
       <%= check_box_tag "settings[project_scope]", "all", all_projects, id: "ai-search-project-all" %>
       <%= l(:label_ai_search_all) %>
     </label>
     <em class="info"><%= l(:text_ai_search_projects_note) %></em>
-  </p>
-  <div id="ai-search-project-list">
-    <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
-    <% project_list.each do |project| %>
-      <label class="block">
-        <%= check_box_tag "settings[project_ids][]", project.id, all_projects || selected.include?(project.id.to_s), id: nil, class: "ai-search-project", disabled: all_projects %>
-        <%= project.name %>
-      </label>
-    <% end %>
-  </div>
-</details>
+    <div id="ai-search-project-list">
+      <%= hidden_field_tag "settings[project_ids][]", "", id: nil %>
+      <% project_list.each do |project| %>
+        <label class="block">
+          <%= check_box_tag "settings[project_ids][]", project.id, all_projects || selected.include?(project.id.to_s), id: nil, class: "ai-search-project", disabled: all_projects %>
+          <%= project.name %>
+        </label>
+      <% end %>
+    </div>
+  </details>
+</p>
+<style>
+  .tabular.settings p.ai-search-projects details { display: block; }
+  .tabular.settings p.ai-search-projects summary { cursor: pointer; }
+  .tabular.settings #ai-search-project-list { margin-top: 6px; max-height: 16em; overflow: auto; }
+</style>
 <% vector = RedmineAiSearch::Vectors.status %>
 <p>
   <label><%= l(:label_ai_search_vector) %></label>
