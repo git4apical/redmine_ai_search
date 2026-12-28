@@ -30,6 +30,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 - Ruby 3.3
 - 追加の gem は不要
 - データベースの表は追加しない
+- 手元のベクトル補助を使うときだけ、Python 3 と `numpy`、`onnxruntime`、`tokenizers` が必要
 
 ### 入れ方
 
@@ -45,7 +46,7 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
 
 初期の置き場所は `/opt/redmine-ai-search` です。`/opt` が使えない環境では、設定画面の **ベクトルの置き場所** で、Redmine から読めて書ける別のフォルダを指定します。相対パスは Redmine のフォルダから見ます。
 
-手元の small または base を使うときの配置です。
+手元の small または base を使うときの配置です。`chunks.jsonl`、`vectors.f32`、`index.json` は、索引を作り直すとできます。
 
 ```
 置き場所/
@@ -57,7 +58,43 @@ API は OpenAI 互換です。初期値は [さくらの AI Engine](https://ai.s
   index.json
 ```
 
-外の埋め込み API を使うときは、手元のモデルと Python は不要です。索引だけを同じ置き場所に作ります。
+ベクトル補助を使わないとき、または外の埋め込み API を使うときは、手元のモデルと Python は不要です。外の API でも、索引は同じ置き場所に作ります。
+
+#### 手元モデルの置き方
+
+初期値の small を使う例です。置き場所は `/opt/redmine-ai-search` です。別のフォルダを使うときは、そのパスに読み替えてください。フォルダは、Redmine を動かしているユーザが読めて書けるようにします。
+
+1. フォルダを作り、Python の仮想環境を置く
+
+```
+sudo mkdir -p /opt/redmine-ai-search/model/onnx
+sudo python3 -m venv /opt/redmine-ai-search/venv
+sudo /opt/redmine-ai-search/venv/bin/python -m pip install numpy onnxruntime tokenizers
+```
+
+2. Hugging Face から、モデルと tokenizer を取る
+
+- small: [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+- base: [intfloat/multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)
+
+```
+sudo curl -L -o /opt/redmine-ai-search/model/onnx/model_O4.onnx \
+  https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/onnx/model_O4.onnx
+sudo curl -L -o /opt/redmine-ai-search/model/onnx/tokenizer.json \
+  https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/onnx/tokenizer.json
+```
+
+`model_O4.onnx` が無いときは、同じ場所の `model.onnx` でも動きます。base を使うときは、設定の作り方を base にし、上の URL の `multilingual-e5-small` を `multilingual-e5-base` に替えます。
+
+3. 所有者を、Redmine を動かしているユーザとグループに合わせる。次は例です。
+
+```
+sudo chown -R redmine:redmine /opt/redmine-ai-search
+```
+
+4. 設定画面でベクトル補助をオンにし、作り方と置き場所を保存してから、索引を作り直す
+
+Windows では、仮想環境の Python は `venv\Scripts\python.exe` です。モデルと tokenizer は、同じ `model\onnx` に置きます。
 
 索引は、設定画面の **索引を作り直す**、または Redmine を動かしているユーザで次のコマンドを実行して作り直します。
 
@@ -125,6 +162,7 @@ The API is OpenAI-compatible. The default endpoint is [Sakura AI Engine](https:/
 - Ruby 3.3
 - No extra gems
 - No extra database tables
+- Local vector assist also needs Python 3, plus `numpy`, `onnxruntime`, and `tokenizers`
 
 ### Installation
 
@@ -140,7 +178,7 @@ The model, Python environment, and index stay outside the plugin folder, so a pl
 
 The default folder is `/opt/redmine-ai-search`. If `/opt` cannot be used, set **Vector folder** in the plugin settings to another folder that Redmine can read and write. A relative path is resolved from the Redmine folder.
 
-For local small or base, use this layout:
+For local small or base, use this layout. Rebuilding the index creates `chunks.jsonl`, `vectors.f32`, and `index.json`.
 
 ```
 folder/
@@ -152,7 +190,43 @@ folder/
   index.json
 ```
 
-An external embeddings API does not need the local model or Python. It still stores the index in the same folder.
+If vector assist is off, or an external embeddings API is used, the local model and Python are not needed. An external API still stores the index in the same folder.
+
+#### Local model setup
+
+This example uses the default small model and `/opt/redmine-ai-search`. If you use another folder, change the path. The folder must be readable and writable by the user that runs Redmine.
+
+1. Create the folder and a Python virtual environment
+
+```
+sudo mkdir -p /opt/redmine-ai-search/model/onnx
+sudo python3 -m venv /opt/redmine-ai-search/venv
+sudo /opt/redmine-ai-search/venv/bin/python -m pip install numpy onnxruntime tokenizers
+```
+
+2. Download the model and tokenizer from Hugging Face
+
+- small: [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+- base: [intfloat/multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)
+
+```
+sudo curl -L -o /opt/redmine-ai-search/model/onnx/model_O4.onnx \
+  https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/onnx/model_O4.onnx
+sudo curl -L -o /opt/redmine-ai-search/model/onnx/tokenizer.json \
+  https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/onnx/tokenizer.json
+```
+
+If `model_O4.onnx` is missing, `model.onnx` in the same folder also works. For base, set the source to base and replace `multilingual-e5-small` in the URLs with `multilingual-e5-base`.
+
+3. Give the folder to the user and group that run Redmine. This is an example.
+
+```
+sudo chown -R redmine:redmine /opt/redmine-ai-search
+```
+
+4. Turn on vector assist in the settings, save the source and folder, then rebuild the index
+
+On Windows, the virtual environment Python is `venv\Scripts\python.exe`. Put the model and tokenizer in the same `model\onnx` folder.
 
 Rebuild the index with **Rebuild the index** on the settings page, or as the user that runs Redmine with:
 

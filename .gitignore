@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+.env
+.env.*
+
+redmine_ai_search_usage.json
+
+*.log
+.DS_Store
+Thumbs.db
