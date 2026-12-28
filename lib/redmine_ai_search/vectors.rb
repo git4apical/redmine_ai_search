@@ -5,27 +5,124 @@ require "open3"
 require "timeout"
 
 module RedmineAiSearch
-  # 手元の multilingual-e5-small で、通常検索に足りない項目を足す。
-  # 索引やモデルが無いとき、メモリが足りないときは何もしない。
+  # 通常検索に足りない項目を、ベクトル検索で足す。
+  # 手元の e5-small / e5-base、または外の埋め込み API を使う。
+  # 索引やモデルが無いとき、設定と索引が違うとき、メモリが足りないときは何もしない。
   # 候補は多めに取り、見られない項目は題名を出す前に除く。
   class Vectors
     DIR = "/opt/redmine-ai-search"
-    PYTHON = File.join(DIR, "venv", "bin", "python")
-    SCRIPT = File.expand_path("vector_search.py", __dir__)
+    SEARCH_SCRIPT = File.expand_path("vector_search.py", __dir__)
+    BUILD_SCRIPT = File.expand_path("build_vectors.py", __dir__)
     LIMIT = 50
     TIMEOUT = 45
     MIN_AVAILABLE_KB = 400_000
+    LOCAL_MODELS = {
+      "small" => { "name" => "multilingual-e5-small", "dim" => 384 },
+      "base" => { "name" => "multilingual-e5-base", "dim" => 768 }
+    }.freeze
 
     def self.records(question, projects)
       new(question, projects).records
     end
 
+    def self.settings
+      RedmineAiSearch.settings
+    end
+
+    def self.enabled?
+      settings["vector_enabled"].to_s != "0"
+    end
+
+    def self.source
+      value = settings["vector_source"].to_s
+      %w[small base api].include?(value) ? value : "small"
+    end
+
+    def self.dir
+      settings["vector_dir"].to_s.strip.presence || DIR
+    end
+
+    def self.python
+      [
+        File.join(dir, "venv", "bin", "python"),
+        File.join(dir, "venv", "bin", "python3"),
+        File.join(dir, "venv", "Scripts", "python.exe")
+      ].find { |path| File.executable?(path) }
+    end
+
+    def self.local?
+      source != "api"
+    end
+
+    def self.model_name
+      return settings["vector_api_model"].to_s.strip if source == "api"
+
+      LOCAL_MODELS.fetch(source)["name"]
+    end
+
+    def self.model_dim
+      return index["dim"].to_i if source == "api"
+
+      LOCAL_MODELS.fetch(source)["dim"]
+    end
+
+    def self.index
+      path = File.join(dir, "index.json")
+      return {} unless File.readable?(path)
+
+      JSON.parse(File.read(path))
+    rescue JSON::ParserError
+      {}
+    end
+
+    def self.onnx_path
+      folder = File.join(dir, "model", "onnx")
+      %w[model_O4.onnx model.onnx].each do |name|
+        path = File.join(folder, name)
+        return path if File.readable?(path)
+      end
+      Dir.glob(File.join(folder, "*.onnx")).find { |path| File.readable?(path) }
+    end
+
     def self.ready?
-      File.executable?(PYTHON) &&
-        File.readable?(SCRIPT) &&
-        File.readable?(File.join(DIR, "chunks.jsonl")) &&
-        File.readable?(File.join(DIR, "vectors.f32")) &&
-        File.readable?(File.join(DIR, "model", "onnx", "model_O4.onnx"))
+      status[:ok]
+    end
+
+    def self.status
+      return { ok: false, message: "ベクトル補助は使わない設定です。" } unless enabled?
+      return { ok: false, message: "索引の置き場所がありません。" } unless File.directory?(dir)
+      return api_status unless local?
+
+      local_status
+    end
+
+    def self.local_status
+      return { ok: false, message: "Python 環境がありません。" } unless python
+      return { ok: false, message: "検索用のプログラムがありません。" } unless File.readable?(SEARCH_SCRIPT)
+      return { ok: false, message: "モデルがありません。" } unless onnx_path && File.readable?(File.join(dir, "model", "onnx", "tokenizer.json"))
+      return index_status
+    end
+
+    def self.api_status
+      client = EmbeddingClient.new(settings)
+      return { ok: false, message: "埋め込み API の URL、キー、モデル名が足りません。" } unless client.ready?
+
+      index_status
+    end
+
+    def self.index_status
+      info = index
+      chunks = info["chunks"].to_i
+      model = info["model"].to_s
+      dim = info["dim"].to_i
+      unless File.readable?(File.join(dir, "chunks.jsonl")) && File.readable?(File.join(dir, "vectors.f32")) && chunks.positive?
+        return { ok: false, message: "索引がありません。モデルを置いたあと、索引を作り直してください。" }
+      end
+      if model != model_name || (local? && dim != model_dim) || dim <= 0
+        return { ok: false, message: "索引のモデルが設定と違います。索引を作り直してください。" }
+      end
+
+      { ok: true, message: "使えます。", model: model, dim: dim, chunks: chunks }
     end
 
     def initialize(question, projects)
@@ -54,22 +151,56 @@ module RedmineAiSearch
     end
 
     def query
-      lock_path = File.join(DIR, "query.lock")
+      lock_path = File.join(self.class.dir, "query.lock")
       File.open(lock_path, File::RDWR | File::CREAT, 0o660) do |lock|
         return [] unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
-        stdout = nil
-        Timeout.timeout(TIMEOUT) do
-          stdout, status = Open3.capture2(
-            PYTHON, SCRIPT,
-            "--dir", DIR,
-            "--projects", @projects.map(&:id).join(","),
-            "--limit", LIMIT.to_s,
-            stdin_data: @question
-          )
-          raise "vector search failed" unless status.success?
-        end
-        JSON.parse(stdout.to_s)
+        self.class.local? ? local_query : api_query
+      end
+    end
+
+    def local_query
+      stdout = nil
+      Timeout.timeout(TIMEOUT) do
+        stdout, status = Open3.capture2(
+          self.class.python, SEARCH_SCRIPT,
+          "--dir", self.class.dir,
+          "--projects", @projects.map(&:id).join(","),
+          "--limit", LIMIT.to_s,
+          "--dim", self.class.model_dim.to_s,
+          stdin_data: @question
+        )
+        raise "vector search failed" unless status.success?
+      end
+      JSON.parse(stdout.to_s)
+    end
+
+    def api_query
+      vector = EmbeddingClient.new(self.class.settings).embed([@question], kind: "query", timeout: TIMEOUT).first
+      rank(vector)
+    end
+
+    def rank(query_vector)
+      dir = self.class.dir
+      dim = query_vector.size
+      chunks = File.readlines(File.join(dir, "chunks.jsonl"), chomp: true).map { |line| JSON.parse(line) }
+      data = File.binread(File.join(dir, "vectors.f32"))
+      raise "vector size mismatch" unless dim.positive? && data.bytesize == chunks.size * dim * 4
+
+      allowed = @projects.map(&:id)
+      best = {}
+      chunks.each_with_index do |chunk, index|
+        project_id = chunk["project_id"].to_i
+        next unless allowed.include?(project_id)
+
+        values = data.byteslice(index * dim * 4, dim * 4).unpack("e#{dim}")
+        score = 0.0
+        dim.times { |offset| score += values[offset] * query_vector[offset] }
+        key = [chunk["type"].to_s, chunk["id"].to_i]
+        best[key] = score if best[key].nil? || score > best[key]
+      end
+      best.sort_by { |key, score| [-score, key[0], key[1]] }.first(LIMIT).map do |key, score|
+        { "type" => key[0], "id" => key[1], "score" => score }
       end
     end
 

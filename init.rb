@@ -9,7 +9,7 @@ Redmine::Plugin.register :redmine_ai_search do
   author "Shinsuke Kawano"
   author_url "https://github.com/git4apical"
   description "チケットやWikiなどを検索し、見つかった本文だけを根拠にAIが答える。"
-  version "0.3.13"
+  version "0.3.14"
   requires_redmine version_or_higher: "6.0.0"
 
   # APIキーの項目名に password を含めるのは、Redmine が操作ログで自動的に伏せる名前だから。
@@ -28,7 +28,12 @@ Redmine::Plugin.register :redmine_ai_search do
     "daily_calls" => "100",
     "monthly_calls" => "3000",
     "notice_place" => "domestic",
-    "notice_data" => "not_stored"
+    "notice_data" => "not_stored",
+    "vector_enabled" => "1",
+    "vector_source" => "small",
+    "vector_dir" => "/opt/redmine-ai-search",
+    "vector_api_url" => "",
+    "vector_api_model" => ""
   }
 
   menu :top_menu, :ai_search, :ai_search_menu_url,

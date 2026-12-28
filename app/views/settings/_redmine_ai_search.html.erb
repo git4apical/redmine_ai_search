@@ -165,3 +165,61 @@
   <% end %>
   <em class="info">選んだプロジェクトで、チケットやWikiなどを見られる人にだけ、上のメニューに「AI検索」が出ます。</em>
 </p>
+<% vector = RedmineAiSearch::Vectors.status %>
+<p>
+  <label>ベクトル補助</label>
+  <%= hidden_field_tag "settings[vector_enabled]", "0", id: nil %>
+  <label class="block">
+    <%= check_box_tag "settings[vector_enabled]", "1", current["vector_enabled"].to_s != "0", id: nil %>
+    通常検索の後ろに、ベクトル検索の結果を足す
+  </label>
+  <em class="info">使えないときは、通常検索だけで続けます。モデルを変えたら、索引を作り直してください。</em>
+</p>
+<p>
+  <label>ベクトルの作り方</label>
+  <%= select_tag "settings[vector_source]", options_for_select(
+        [["手元の multilingual-e5-small", "small"],
+         ["手元の multilingual-e5-base", "base"],
+         ["外の埋め込みAPI", "api"]], current["vector_source"].presence || "small"),
+        id: "ai-search-vector-source" %>
+  <em class="info">small と base は手元のモデルです。base の方が大きく、メモリを多く使います。外のAPIは本文を送り、回数やトークンを使います。</em>
+</p>
+<p>
+  <label>ベクトルの置き場所</label>
+  <%= text_field_tag "settings[vector_dir]", current["vector_dir"].presence || RedmineAiSearch::Vectors::DIR, size: 60 %>
+  <em class="info">モデル、Python 環境、索引を置くフォルダです。外のAPIでも、索引はこのフォルダに置きます。</em>
+</p>
+<p class="ai-search-vector-api">
+  <label>埋め込みAPIのURL</label>
+  <%= text_field_tag "settings[vector_api_url]", current["vector_api_url"], size: 60 %>
+  <em class="info">空なら、上の API の URL を使います。キーも保存済みの APIキーを使います。</em>
+</p>
+<p class="ai-search-vector-api">
+  <label>埋め込みのモデル名</label>
+  <%= text_field_tag "settings[vector_api_model]", current["vector_api_model"], size: 60 %>
+  <em class="info">例: multilingual-e5-large。名前に e5 を含むときは、query: と passage: を付けます。</em>
+</p>
+<p>
+  <label>ベクトル補助の状態</label>
+  <% if vector[:ok] %>
+    <em class="info"><%= vector[:message] %> <%= vector[:model] %>、<%= vector[:chunks] %> 件。</em>
+  <% else %>
+    <strong><%= vector[:message] %></strong>
+  <% end %>
+  <em class="info">索引は `bundle exec rake redmine_ai_search:build_vectors RAILS_ENV=production` で作り直します。</em>
+</p>
+<%= javascript_tag do %>
+(function () {
+  var source = document.getElementById("ai-search-vector-source");
+  function updateVector() {
+    var api = source && source.value === "api";
+    document.querySelectorAll(".ai-search-vector-api").forEach(function (row) {
+      row.style.display = api ? "" : "none";
+    });
+  }
+  if (source) {
+    source.addEventListener("change", updateVector);
+    updateVector();
+  }
+})();
+<% end %>

@@ -129,6 +129,17 @@ module RedmineAiSearch
     # プロンプトを空にしたときと、以前の初期文のままのときは、新しい初期の文に戻す。
     incoming["word_prompt"] = DEFAULT_WORD_PROMPT if stale_prompt?(incoming["word_prompt"], PREVIOUS_WORD_PROMPTS)
     incoming["answer_prompt"] = DEFAULT_ANSWER_PROMPT if stale_prompt?(incoming["answer_prompt"], PREVIOUS_ANSWER_PROMPT)
+    incoming["vector_enabled"] = if incoming.key?("vector_enabled")
+                                  incoming["vector_enabled"].to_s == "1" ? "1" : "0"
+                                else
+                                  settings["vector_enabled"].to_s == "0" ? "0" : "1"
+                                end
+    source = incoming.key?("vector_source") ? incoming["vector_source"].to_s : settings["vector_source"].to_s
+    incoming["vector_source"] = %w[small base api].include?(source) ? source : "small"
+    dir = incoming.key?("vector_dir") ? incoming["vector_dir"].to_s.strip : settings["vector_dir"].to_s.strip
+    incoming["vector_dir"] = dir.presence || Vectors::DIR
+    incoming["vector_api_url"] = (incoming.key?("vector_api_url") ? incoming["vector_api_url"] : settings["vector_api_url"]).to_s.strip.chomp("/")
+    incoming["vector_api_model"] = (incoming.key?("vector_api_model") ? incoming["vector_api_model"] : settings["vector_api_model"]).to_s.strip
     # 使用回数は設定ではなくファイルに持つ。画面で直したときだけ書き換える。
     used = incoming.delete("used_calls")
     was = incoming.delete("used_calls_was")

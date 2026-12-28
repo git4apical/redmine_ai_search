@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank local e5-small chunks for one question."""
+"""Rank local e5 chunks for one question."""
 import argparse
 import json
 import os
@@ -9,7 +9,6 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
-DIM = 384
 MAX_TOKENS = 512
 
 
@@ -18,6 +17,21 @@ def mean_pool(last_hidden, attention_mask):
     summed = (last_hidden * mask).sum(axis=1)
     counts = np.clip(mask.sum(axis=1), 1e-9, None)
     return summed / counts
+
+
+def find_onnx(model_dir):
+    for name in ("model_O4.onnx", "model.onnx"):
+        path = os.path.join(model_dir, name)
+        if os.path.isfile(path):
+            return path
+    found = sorted(
+        os.path.join(model_dir, name)
+        for name in os.listdir(model_dir)
+        if name.endswith(".onnx")
+    )
+    if not found:
+        raise SystemExit("onnx model is missing")
+    return found[0]
 
 
 def embed_query(session, tokenizer, text):
@@ -38,6 +52,7 @@ def main():
     parser.add_argument("--dir", required=True)
     parser.add_argument("--projects", default="")
     parser.add_argument("--limit", type=int, default=12)
+    parser.add_argument("--dim", type=int, required=True)
     args = parser.parse_args()
     question = sys.stdin.read().strip()
     if not question:
@@ -54,16 +69,18 @@ def main():
         for line in handle:
             chunks.append(json.loads(line))
     vectors = np.fromfile(vectors_path, dtype=np.float32)
-    if vectors.size != len(chunks) * DIM:
+    if vectors.size != len(chunks) * args.dim:
         raise SystemExit("vector size mismatch")
-    vectors = vectors.reshape(len(chunks), DIM)
+    vectors = vectors.reshape(len(chunks), args.dim)
 
     tokenizer = Tokenizer.from_file(os.path.join(model_dir, "tokenizer.json"))
     session = ort.InferenceSession(
-        os.path.join(model_dir, "model_O4.onnx"),
+        find_onnx(model_dir),
         providers=["CPUExecutionProvider"],
     )
     query = embed_query(session, tokenizer, question).astype(np.float32)
+    if query.shape[0] != args.dim:
+        raise SystemExit(f"dim {query.shape[0]}")
     scores = vectors @ query
 
     best = {}

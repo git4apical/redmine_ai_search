@@ -3,12 +3,16 @@
 require "fileutils"
 
 namespace :redmine_ai_search do
-  desc "Rebuild the local e5-small index used as auxiliary search"
+  desc "Rebuild the vector index used as auxiliary search"
   task build_vectors: :environment do
-    dir = RedmineAiSearch::Vectors::DIR
-    python = RedmineAiSearch::Vectors::PYTHON
-    script = File.expand_path("../redmine_ai_search/build_vectors.py", __dir__)
-    abort "vector runtime is missing" unless File.executable?(python) && File.readable?(script)
+    abort "vector assist is disabled" unless RedmineAiSearch::Vectors.enabled?
+
+    dir = RedmineAiSearch::Vectors.dir
+    python = RedmineAiSearch::Vectors.python
+    script = RedmineAiSearch::Vectors::BUILD_SCRIPT
+    if RedmineAiSearch::Vectors.local?
+      abort "python is missing" unless python && File.readable?(script)
+    end
 
     User.current = User.admin.active.first
     abort "admin user is missing" unless User.current
@@ -111,8 +115,15 @@ namespace :redmine_ai_search do
     File.chmod(0o640, path)
     puts "exported=#{count}"
 
-    ok = system(python, script, "--dir", dir)
-    abort "vector build failed" unless ok
+    if RedmineAiSearch::Vectors.local?
+      model = RedmineAiSearch::Vectors.model_name
+      dim = RedmineAiSearch::Vectors.model_dim
+      ok = system(python, script, "--dir", dir, "--model", model, "--dim", dim.to_s)
+      abort "vector build failed" unless ok
+    else
+      write_chunks(dir)
+      build_api_vectors(dir)
+    end
   end
 end
 
@@ -127,4 +138,73 @@ def issue_text(issue)
   notes = issue.journals.where(private_notes: false).where.not(notes: [nil, ""]).order(:id).pluck(:notes)
   parts.concat(notes)
   parts.compact.join("\n")
+end
+
+def chunks_for(text)
+  text = text.to_s.gsub(/\s+/, " ").strip
+  return [" "] if text.empty?
+  return [text] if text.size <= 400
+
+  parts = []
+  start = 0
+  while start < text.size
+    parts << text[start, 400]
+    break if start + 400 >= text.size
+
+    start += 320
+  end
+  parts
+end
+
+def write_chunks(dir)
+  corpus_path = File.join(dir, "corpus.jsonl")
+  chunks_path = File.join(dir, "chunks.jsonl")
+  count = 0
+  File.open(chunks_path, "w") do |out|
+    File.foreach(corpus_path) do |line|
+      record = JSON.parse(line)
+      chunks_for(record["text"]).each_with_index do |piece, index|
+        out.puts({
+          type: record["type"],
+          id: record["id"],
+          project_id: record["project_id"],
+          title: record["title"],
+          chunk_index: index,
+          text: piece
+        }.to_json)
+        count += 1
+      end
+    end
+  end
+  File.chmod(0o640, chunks_path)
+  puts "chunked=#{count}"
+end
+
+def build_api_vectors(dir)
+  client = RedmineAiSearch::EmbeddingClient.new(RedmineAiSearch.settings)
+  abort "embedding api is not configured" unless client.ready?
+
+  chunks_path = File.join(dir, "chunks.jsonl")
+  vectors_path = File.join(dir, "vectors.f32")
+  index_path = File.join(dir, "index.json")
+  texts = File.readlines(chunks_path, chomp: true).map { |line| JSON.parse(line)["text"].to_s }
+  abort "no chunks" if texts.empty?
+
+  written = 0
+  dim = nil
+  File.open(vectors_path, "wb") do |out|
+    texts.each_slice(RedmineAiSearch::EmbeddingClient::BATCH) do |batch|
+      vectors = client.embed(batch, kind: "passage", timeout: 60)
+      dim ||= vectors.first.size
+      vectors.each do |vector|
+        abort "embedding dim mismatch" unless vector.size == dim
+        out.write(vector.pack("e#{dim}"))
+        written += 1
+      end
+      puts "built=#{written}/#{texts.size}" if (written % 80).zero? || written == texts.size
+    end
+  end
+  File.chmod(0o640, vectors_path)
+  File.write(index_path, { "model" => client.model, "dim" => dim, "chunks" => written }.to_json)
+  puts "finished chunks=#{written}"
 end

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build local e5-small vectors from corpus.jsonl."""
+"""Build local e5 vectors from corpus.jsonl."""
 import argparse
 import json
 import os
@@ -8,7 +8,6 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
-DIM = 384
 CHUNK = 400
 OVERLAP = 80
 BATCH = 8
@@ -20,6 +19,21 @@ def mean_pool(last_hidden, attention_mask):
     summed = (last_hidden * mask).sum(axis=1)
     counts = np.clip(mask.sum(axis=1), 1e-9, None)
     return summed / counts
+
+
+def find_onnx(model_dir):
+    for name in ("model_O4.onnx", "model.onnx"):
+        path = os.path.join(model_dir, name)
+        if os.path.isfile(path):
+            return path
+    found = sorted(
+        os.path.join(model_dir, name)
+        for name in os.listdir(model_dir)
+        if name.endswith(".onnx")
+    )
+    if not found:
+        raise SystemExit("onnx model is missing")
+    return found[0]
 
 
 def chunks_for(text):
@@ -84,6 +98,9 @@ def write_chunks(corpus_path, chunks_path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dir", required=True)
+    parser.add_argument("--model", default="multilingual-e5-small")
+    parser.add_argument("--dim", type=int, default=384)
+    parser.add_argument("--chunks-only", action="store_true")
     args = parser.parse_args()
     model_dir = os.path.join(args.dir, "model", "onnx")
     corpus_path = os.path.join(args.dir, "corpus.jsonl")
@@ -92,9 +109,13 @@ def main():
     index_path = os.path.join(args.dir, "index.json")
 
     chunk_count = write_chunks(corpus_path, chunks_path)
+    if args.chunks_only:
+        print(f"chunked={chunk_count}", flush=True)
+        return
+
     tokenizer = Tokenizer.from_file(os.path.join(model_dir, "tokenizer.json"))
     session = ort.InferenceSession(
-        os.path.join(model_dir, "model_O4.onnx"),
+        find_onnx(model_dir),
         providers=["CPUExecutionProvider"],
     )
 
@@ -106,7 +127,7 @@ def main():
             if len(batch) < BATCH:
                 continue
             vectors = embed_batch(session, tokenizer, batch)
-            if vectors.shape[1] != DIM:
+            if vectors.shape[1] != args.dim:
                 raise SystemExit(f"dim {vectors.shape[1]}")
             out.write(vectors.tobytes())
             written += len(batch)
@@ -115,13 +136,13 @@ def main():
                 print(f"built={written}/{chunk_count}", flush=True)
         if batch:
             vectors = embed_batch(session, tokenizer, batch)
-            if vectors.shape[1] != DIM:
+            if vectors.shape[1] != args.dim:
                 raise SystemExit(f"dim {vectors.shape[1]}")
             out.write(vectors.tobytes())
             written += len(batch)
 
     with open(index_path, "w", encoding="utf-8") as handle:
-        json.dump({"model": "multilingual-e5-small", "dim": DIM, "chunks": written}, handle)
+        json.dump({"model": args.model, "dim": args.dim, "chunks": written}, handle)
     print(f"finished chunks={written}", flush=True)
 
 
