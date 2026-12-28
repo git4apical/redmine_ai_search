@@ -5,6 +5,7 @@ module RedmineAiSearch
   # 見られないチケットやページは Redmine 本体が除く。添付ファイルの中身は見ない。
   class Search
     MAX_RECORDS = 6
+    VECTOR_EXTRA = 2 # 通常検索の後ろに足す、ベクトル検索だけの件数
     RESERVED = 3 # 質問文の単語だけで選ぶ枠。AI の単語が的外れでも押し出されない
     MAX_CANDIDATES = 24 # 本文を読んで並べ直す件数
     MAX_HITS = 200
@@ -21,7 +22,22 @@ module RedmineAiSearch
       @projects = projects
       @emphasized = emphasized
       @weights = {}
+      @vector_records = []
       @records = projects.empty? ? [] : rank(words)
+    end
+
+    # 通常検索の結果は残し、ベクトル検索だけが見つけた項目を後ろに足す。
+    def add_records(extra)
+      room = @records.empty? ? MAX_RECORDS : VECTOR_EXTRA
+      extra.each do |record|
+        break if room <= 0
+        next if record.nil? || @records.include?(record)
+
+        @records << record
+        @vector_records << record
+        room -= 1
+      end
+      @records
     end
 
     # 項目ごとの本文。合計が budget 文字を超えるときは、検索語を多く含む部分だけを選ぶ。
@@ -36,7 +52,11 @@ module RedmineAiSearch
                        .take_while { |chunk| (size += chunk.text.size) <= budget }
       end
       grouped = chunks.group_by(&:record_index)
-      @records.each_index.map { |index| (grouped[index] || []).sort_by(&:position).map(&:text).join("\n") }
+      @records.each_with_index.map do |record, index|
+        text = (grouped[index] || []).sort_by(&:position).map(&:text).join("\n")
+        text = body(record).to_s[0, CHUNK_SIZE] if text.empty? && @vector_records.include?(record)
+        text
+      end
     end
 
     private

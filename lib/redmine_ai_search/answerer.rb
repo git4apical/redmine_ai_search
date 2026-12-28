@@ -30,6 +30,7 @@ module RedmineAiSearch
         @notice = "ほかの人が利用中です。少し待ってからお試しください。" unless free
         search = search_records
         search = retry_search(search) if search.records.empty? && @notice.nil?
+        search.add_records(Vectors.records(@question, @projects))
         next result(search, message: "関係する情報が見つかりませんでした。言葉を変えてお試しください。") if search.records.empty?
         next result(search, message: "#{@notice}検索で見つかった項目だけを表示します。") if @notice
 
